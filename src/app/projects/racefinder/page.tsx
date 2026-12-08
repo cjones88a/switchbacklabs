@@ -54,17 +54,16 @@ export default function RacefinderProject() {
           <h1 className="h2">RACEFINDER</h1>
           <p className="lead mt-6 max-w-[68ch]">
             A season planner that turns a Mountain West race calendar into a spaced set of target races you can pin, share, and drop on a calendar.
-            Racefinder is deployed as a standalone app. There is no account and no database. Planning runs in the browser with no AI model.
+            The working app lives at{" "}
+            <Link href="/racefinder" className="text-gray-900 underline underline-offset-4">
+              /racefinder
+            </Link>
+            . There is no account and no database. Planning runs in the browser with no AI model.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a 
-              href="https://lineup-race-calendar.vercel.app" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="btn btn-primary"
-            >
+            <Link href="/racefinder" className="btn btn-primary">
               Launch app
-            </a>
+            </Link>
             <Link href="/projects" className="btn btn-pill">
               Back to projects <PillArrow />
             </Link>
@@ -160,20 +159,6 @@ export default function RacefinderProject() {
               <li>• GitHub Actions for scheduled catalog freshness checks.</li>
               <li>• No database. No authentication.</li>
             </ul>
-
-            <h2 className="h2 mt-14 mb-6">Deployment</h2>
-            <p className="text-muted leading-relaxed">
-              Racefinder is deployed as a standalone Next.js application at{" "}
-              <a 
-                href="https://lineup-race-calendar.vercel.app" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="text-gray-900 underline underline-offset-4"
-              >
-                lineup-race-calendar.vercel.app
-              </a>
-              . It runs independently from this portfolio site, with its own component library, map integration, and race catalog. This separation keeps the planning app self-contained and maintains clean deployment boundaries between projects.
-            </p>
 
             <h2 className="h2 mt-14 mb-6">What&apos;s next</h2>
             <p className="text-muted leading-relaxed">

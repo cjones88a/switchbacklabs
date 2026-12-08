@@ -31,7 +31,7 @@ const projects: {
     description:
       "A 2027 mountain bike and gravel race season planner. Set location, travel, disciplines, race count. Plan with simplified controls, explore on a map, export to calendar. Planning runs in the browser with no AI model.",
     href: "/projects/racefinder",
-    liveHref: "https://lineup-race-calendar.vercel.app",
+    liveHref: "/racefinder",
     liveLabel: "Launch app",
     badge: "Live",
     featured: true,
