@@ -13,6 +13,24 @@ const nextConfig: NextConfig = {
         destination: "/pm-of-the-future",
         permanent: true,
       },
+      {
+        source: "/race-trackingV2",
+        destination: "/4soh",
+        permanent: false,
+      },
+    ];
+  },
+  async headers() {
+    return [
+      {
+        source: "/4soh",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self' https://4soh.org https://www.4soh.org",
+          },
+        ],
+      },
     ];
   },
   async rewrites() {

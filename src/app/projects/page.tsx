@@ -49,10 +49,10 @@ const projects: {
     slug: "4soh",
     title: "Horsetooth 4SOH Race Tracker",
     description:
-      "Static demo of the four-seasons leaderboard. The UI runs on bundled sample riders — no live Strava or Supabase calls.",
+      "Opt-in leaderboard for the Four Seasons of Horsetooth. Riders publish a display name, division, and verified segment times. Strava tokens are not stored.",
     href: "/projects/4soh",
-    liveHref: "/race-trackingV2",
-    liveLabel: "View demo",
+    liveHref: "/4soh",
+    liveLabel: "Open leaderboard",
   },
   {
     slug: "crop-planning",

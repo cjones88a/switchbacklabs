@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="November 13, 2026"
+      updated="December 17, 2026"
       lede={
         <>
           <p>
@@ -20,7 +20,7 @@ export default function Privacy() {
               The site hosts experiments, demos, and tools. They can change. A tool that uses personal data says so in the tool.
             </li>
             <li>
-              If you connect an outside account, I use secure, encrypted cookies to keep you connected and to remember that you accepted a disclaimer. I don&apos;t keep a database of your activity data beyond what that session needs.
+              If you connect an outside account, I use secure, encrypted cookies to keep you connected and to remember that you accepted a disclaimer. Training Coach does not keep a database of your activities. The Four Seasons of Horsetooth leaderboard is separate: if you opt in, I store the display name you choose, your division, and the verified segment times you confirm. I do not store Strava tokens in that database. You can remove those results yourself.
             </li>
             <li>
               Some tools keep what you type in your browser, or in a link you choose to share. Feedback you submit may be public.
@@ -50,10 +50,16 @@ export default function Privacy() {
 
       <LegalSection title="Connected accounts">
         <p>
-          A tool may ask you to connect an account you already have. Today, Training Coach can connect Strava. The access it asks for is read-only. It can include activities that are not public. It does not ask to change your Strava account, and I never see your Strava password.
+          A tool may ask you to connect an account you already have. Today, Training Coach and the Four Seasons of Horsetooth leaderboard can connect Strava. Neither one asks to change your Strava account, and I never see your Strava password.
         </p>
         <p>
-          After you approve, the tool can read the profile and activities Strava provides for that access, and use a summary of them for the thing you asked the tool to do. I do not keep a database of those activities, of the tokens that prove the connection, or of the result.
+          Training Coach asks for read-only access that can include activities that are not public. After you approve, it can read the profile and activities Strava provides for that access, and use a summary of them to draft the plan you asked for. I do not keep a database of those activities, of the tokens that prove the connection, or of the plan.
+        </p>
+        <p>
+          The Horsetooth leaderboard at <a href="/4soh">/4soh</a> connects Strava only if you choose Submit with Strava or Remove my results. That connection asks for <span className="font-medium">read</span> and <span className="font-medium">activity:read</span>. It does not ask for private activities. The access token lives in an encrypted cookie for at most 15 minutes while you preview and confirm, and it is cleared when you submit, when you remove your results, or when the cookie expires. It is not written to the database.
+        </p>
+        <p>
+          If you confirm and check the public-leaderboard opt-in, I store your chosen display name, your division (Men&apos;s, Women&apos;s, Junior, or Single Speed), and the verified segment times you selected, along with the Strava activity id and when the effort was ridden. I do not store your Strava password or any Strava token. The leaderboard is public to anyone who opens the page. You can remove your row, which deletes those times, by verifying with Strava and choosing Remove my results.
         </p>
         <p>
           You can disconnect the app in{" "}
@@ -68,6 +74,9 @@ export default function Privacy() {
         </p>
         <p>
           The connection cookie holds what is needed to stay signed in for that session, such as the access granted by the outside service and when that access expires. The disclaimer cookie remembers that you accepted the current disclaimer. It does not hold your activities, your name, or the result the tool produced. If a disclaimer changes in a material way, the tool can ask you again.
+        </p>
+        <p>
+          The Horsetooth submit cookie is separate from the Training Coach cookie. It holds the short-lived Strava access token for that preview, your athlete id, and when it expires. It does not hold a refresh token. Submitting or removing your results clears it. An admin sign-in for the leaderboard, if one is configured, is a separate encrypted cookie and does not hold rider tokens.
         </p>
         <p>
           You can delete the cookies in your browser. There may not be a disconnect button inside the tool. Disconnecting in the outside service, such as Strava, is the reliable way to revoke access.
@@ -121,6 +130,9 @@ export default function Privacy() {
             <strong>A hosting and infrastructure provider,</strong> which receives the ordinary data needed to serve a page, including the IP address and request headers, and may keep logs of requests and errors. A log can include a short slice of an error. I do not set a custom retention period for those logs.
           </li>
           <li>
+            <strong>A database provider,</strong> Neon, when you opt in to the Horsetooth leaderboard. It stores the display name, division, and verified segment times. It does not receive Strava tokens.
+          </li>
+          <li>
             <strong>A mapping provider,</strong> if a map loads, for the area on the screen.
           </li>
           <li>
@@ -135,15 +147,19 @@ export default function Privacy() {
       <LegalSection title="What I don't do">
         <ul>
           <li>I don&apos;t sell personal data.</li>
-          <li>I don&apos;t keep a database of your activities, connection tokens, generated results, or race results.</li>
-          <li>A connected tool does not ask to change the outside account. Training Coach does not write to Strava.</li>
+          <li>I don&apos;t store Strava access tokens or refresh tokens in a database.</li>
+          <li>I don&apos;t keep a database of Training Coach activities or generated training plans.</li>
+          <li>I don&apos;t publish a rider on the Horsetooth leaderboard unless they opt in. What is stored then is the display name they chose, their division, and the verified segment times they confirmed.</li>
+          <li>A connected tool does not ask to change the outside account. Training Coach and the Horsetooth leaderboard do not write to Strava.</li>
           <li>Sample and demo pages do not publish your name or your results.</li>
         </ul>
       </LegalSection>
 
       <LegalSection title="How long it stays">
         <ul>
-          <li>A connection lasts for that browser session, until you disconnect it, or until you delete the cookie.</li>
+          <li>A Training Coach connection lasts for that browser session, until you disconnect it, or until you delete the cookie.</li>
+          <li>The Horsetooth Strava cookie lasts at most 15 minutes and is cleared when you submit or remove your results.</li>
+          <li>An opted-in Horsetooth leaderboard row stays until you remove it in the tool, or until I delete it after you email me.</li>
           <li>A disclaimer acceptance stays in its cookie until you delete it, or until the disclaimer changes enough that the tool asks again.</li>
           <li>A generated result is not stored on the server.</li>
           <li>Something you save in the browser stays there until you reset it or clear the site&apos;s data. A share link lasts as long as someone keeps the URL.</li>
@@ -152,7 +168,7 @@ export default function Privacy() {
 
       <LegalSection title="Children">
         <p>
-          The site is not aimed at children. It does not ask for a child&apos;s account, and it does not check age. If you believe a child&apos;s information was sent here, email me and I will delete what I can.
+          The site is not aimed at children. It does not ask for a child&apos;s account, and it does not check age. The Horsetooth leaderboard has a Junior division. If you believe a child&apos;s information was posted, email me and I will delete that row.
         </p>
       </LegalSection>
 

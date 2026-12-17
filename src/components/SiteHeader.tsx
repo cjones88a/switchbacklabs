@@ -10,7 +10,7 @@ export default function SiteHeader() {
           <Link href="/" className="hover:underline">Home</Link>
           <Link href="/how-i-work" className="hover:underline">How I work</Link>
           <Link href="/projects" className="hover:underline">Projects</Link>
-          <Link href="/race-trackingV2" className="inline-flex items-center rounded-md border px-3 py-1.5 hover:bg-gray-50 dark:hover:bg-surface">
+          <Link href="/4soh" className="inline-flex items-center rounded-md border px-3 py-1.5 hover:bg-gray-50 dark:hover:bg-surface">
             Race Tracker
           </Link>
           <Link href="/admin" className="text-gray-500 hover:underline">Admin</Link>

@@ -141,7 +141,7 @@ export default function HomePage() {
             </article>
 
             <Link
-              href="/race-trackingV2"
+              href="/4soh"
               className="group block bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300"
             >
               <div className="aspect-[16/9] bg-gradient-to-br from-blue-500 to-purple-600 relative overflow-hidden">
@@ -154,19 +154,19 @@ export default function HomePage() {
               </div>
               <div className="p-8">
                 <h3 className="text-2xl font-serif font-light mb-4 group-hover:text-gray-600 transition-colors">
-                  Four Seasons One Hour Challenge
+                  Four Seasons of Horsetooth
                 </h3>
                 <p className="text-gray-600 leading-relaxed mb-6">
-                  Seasonal leaderboard for the Horsetooth Four Seasons challenge. This portfolio build
-                  shows the real UI on bundled sample riders, with no live Strava or database calls.
+                  Opt-in leaderboard for the seasonal Horsetooth segment. Riders publish a display name,
+                  division, and verified times. Strava tokens stay in a short-lived cookie.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <span className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full">Next.js</span>
-                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full">TypeScript</span>
-                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full">Sample data</span>
+                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full">Strava</span>
+                  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full">Postgres</span>
                 </div>
                 <div className="mt-6 flex items-center text-gray-900 font-medium group-hover:translate-x-2 transition-transform">
-                  View demo
+                  Open leaderboard
                   <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
                   </svg>
