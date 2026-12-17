@@ -15,7 +15,7 @@ export default function SiteHeader() {
           <Link href="/pm-of-the-future" className="hover:opacity-70">PM of the future</Link>
           <Link href="/how-i-work" className="hover:opacity-70">How I work</Link>
           <Link href="/projects" className="hover:opacity-70">Projects</Link>
-          <Link href="/race-trackingV2" className="hidden lg:inline hover:opacity-70">Race Tracker</Link>
+          <Link href="/4soh" className="hidden lg:inline hover:opacity-70">4SOH</Link>
         </nav>
       </div>
     </header>

@@ -151,7 +151,7 @@ export default function TrainingCoachProject() {
               An earlier version of the race tracker stored Strava tokens in Supabase and read them back on each visit. On the free tier that project kept pausing. A login that depends on a paused database fails even when the environment variables are set, and it fails as a network error rather than a clear message. For a portfolio piece that has to keep working, that was the wrong dependency.
             </p>
             <p className="text-muted leading-relaxed mt-4">
-              Training Coach dropped server-side storage. The tradeoff is the product: there is no saved history of generated plans, no account to come back to, and the session ends with the cookie. The race tracker on this site made the same call from the other direction. The public page is now a static demo with bundled sample riders, so it still renders when Supabase is paused and when no environment variables are set. The original tracker did use Strava and Supabase. This portfolio copy does not.
+              Training Coach dropped server-side storage. The tradeoff is the product: there is no saved history of generated plans, no account to come back to, and the session ends with the cookie. The Four Seasons of Horsetooth leaderboard is a separate opt-in tool. It can store a rider&apos;s chosen display name, division, and verified segment times, and it does not store Strava tokens. If its database is not configured, that page still renders.
             </p>
           </div>
         </div>

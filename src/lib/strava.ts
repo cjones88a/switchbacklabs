@@ -2,15 +2,15 @@ import { readOAuthEnv } from "./trainingGate";
 
 const STRAVA_TOKEN_URL = "https://www.strava.com/oauth/token";
 
-export function getAuthorizeURL(stateObj: unknown) {
+/** Scope is chosen by the caller so Training Coach and 4SOH do not share one permission set. */
+export function getAuthorizeURL(state: string, scope: string) {
   const cfg = readOAuthEnv();
   const url = new URL("https://www.strava.com/oauth/authorize");
   url.searchParams.set("client_id", cfg.STRAVA_CLIENT_ID);
   url.searchParams.set("redirect_uri", cfg.STRAVA_REDIRECT_URI);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("approval_prompt", "auto");
-  url.searchParams.set("scope", "read,activity:read_all");
-  const state = Buffer.from(JSON.stringify(stateObj ?? {})).toString("base64url");
+  url.searchParams.set("scope", scope);
   url.searchParams.set("state", state);
   return url.toString();
 }

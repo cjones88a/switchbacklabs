@@ -6,7 +6,7 @@ This guide helps you test the Strava APIs directly to debug why historical data 
 
 ### 1. Get Your Access Token
 
-1. Go to your race tracker page: `https://your-domain.vercel.app/race-trackingV2`
+1. Go to the leaderboard: `https://your-domain.vercel.app/4soh`
 2. Open browser dev tools (F12)
 3. Go to Network tab
 4. Click "Connect with Strava" and complete OAuth

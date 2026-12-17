@@ -7,11 +7,11 @@ export default function Terms() {
   return (
     <LegalPage
       title="Terms"
-      updated="November 13, 2026"
+      updated="December 17, 2026"
       lede={
         <>
           <p>
-            Switchback Labs is a portfolio of write-ups, experiments, demos, and tools. They can be added, changed, or removed. You can read them and try them. This is not a paid product, a consultancy engagement, or a live race-timing service.
+            Switchback Labs is a portfolio of write-ups, experiments, demos, and tools. They can be added, changed, or removed. You can read them and try them. This is not a paid product or a consultancy engagement. It is not official race timing.
           </p>
           <p className="mt-4 text-base">
             I update these terms when I materially change what the site offers or what you are asked to accept. The date above is the date of the last material change. Continuing to use the site after that date means you accept the update.
@@ -74,7 +74,7 @@ export default function Terms() {
 
       <LegalSection title="Sample data">
         <p>
-          Some pages show fictional or sample data so the interface can be tried. They are not live timing or live results. They do not connect your account. There is no step that publishes your name or your results.
+          Some pages show fictional or sample data so the interface can be tried. Those pages are not live results, and they do not publish your name. The Four Seasons of Horsetooth leaderboard is separate: a rider&apos;s chosen display name, division, and verified segment times are published only after that rider opts in, as described in the privacy policy.
         </p>
       </LegalSection>
 

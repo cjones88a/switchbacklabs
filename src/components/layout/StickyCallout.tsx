@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const STORAGE_KEY = "sticky-callout-dismissed";
 const DISMISS_DURATION = 24 * 60 * 60 * 1000; // 24 hours
 
-const hideOnPaths = ["/race-trackingV2", "/admin"];
+const hideOnPaths = ["/race-trackingV2", "/4soh", "/admin"];
 
 export default function StickyCallout() {
   const [isVisible, setIsVisible] = useState(false);

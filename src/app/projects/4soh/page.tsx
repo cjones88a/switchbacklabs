@@ -15,14 +15,13 @@ export default function P4SOH() {
           <p className="text-[11px] tracking-widest uppercase text-muted mb-6">
             Project Details
           </p>
-          <h1 className="h2">HORSETOOTH FOUR-SEASONS RACE TRACKER</h1>
+          <h1 className="h2">FOUR SEASONS OF HORSETOOTH</h1>
           <p className="lead mt-6 max-w-[62ch]">
-            The race-tracker UI, shown here as a static demo with fictional riders and times.
-            The original product used Strava OAuth, segment-effort parsing, and Supabase.
-            This copy does not call them, so the page still loads if the database is paused.
+            An opt-in leaderboard for the seasonal Horsetooth segment. A rider publishes a display name,
+            a division, and verified segment times. The page still loads when the database is not configured.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/race-trackingV2" className="btn btn-primary">View demo</Link>
+            <Link href="/4soh" className="btn btn-primary">Open leaderboard</Link>
             <Link href="/projects" className="btn btn-pill">
               Back to projects <PillArrow />
             </Link>
@@ -36,10 +35,10 @@ export default function P4SOH() {
           <div className="max-w-3xl">
             <h2 className="h2 mb-6">Highlights</h2>
             <ul className="space-y-3 text-muted">
-              <li>• Static demo: bundled sample leaderboard and sample history, no runtime Strava or Supabase</li>
-              <li>• Same-activity rule, still explained in the UI: main segment + 2 climbs + 3 descents from the same ride</li>
-              <li>• Original build also had an admin tool for season windows (base + overrides)</li>
-              <li>• Next.js (App Router) on Vercel. The live database path is not wired up in this portfolio build</li>
+              <li>• Opt-in only. Nothing is public until the rider confirms a display name, division, and the efforts to publish.</li>
+              <li>• Strava access is read and activity:read. Private activities are not requested. The access token stays in a 15-minute encrypted cookie and is not stored.</li>
+              <li>• Stage windows are the Friday–Monday nearest each solstice and equinox. Overall scoring sums the fastest three stages, with a 20-minute bonus for completing all four.</li>
+              <li>• Admin can shift stage dates, add a manual result, and export the season as CSV. Riders can remove their own row.</li>
             </ul>
 
             <h2 className="h2 mt-12 mb-6">Role</h2>
