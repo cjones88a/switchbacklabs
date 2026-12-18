@@ -1,4 +1,5 @@
 import type { Division } from "./divisions";
+import type { ScanScope } from "./scanScope";
 
 export type StageRow = {
   id: number;
@@ -47,9 +48,16 @@ export type ScanEffortView = {
   riddenAt: string;
 };
 
-export type ScanResponse = {
+export type ScanBody = {
   suggestedName: string;
   truncated: boolean;
   efforts: ScanEffortView[];
   token: string;
+};
+
+export type ScanResponse = ScanBody & {
+  scanScope: ScanScope;
+  isReturningRider: boolean;
+  savedDisplayName: string | null;
+  savedDivision: Division | null;
 };

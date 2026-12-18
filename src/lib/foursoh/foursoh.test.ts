@@ -6,10 +6,13 @@ import { effectiveScanWindow, isInstantInStageWindow, stageWindowFromDates } fro
 import { fastestSegmentEffort, isIgnoredRide } from "./rides";
 import { UPSERT_STRAVA_RESULT_SQL } from "./sql";
 import { renderFourSohSchemaSql } from "./schema";
-import { scoreSeries, resultWritePlan, ALL_FOUR_BONUS_SECONDS } from "./scoring";
+import { scoreSeries, seriesStandings, resultWritePlan, ALL_FOUR_BONUS_SECONDS } from "./scoring";
 import { pickDefaultSeason } from "./seasons";
 import { STAGE_SEEDS } from "./stages";
 import { signScanPayload, verifyScanPayload } from "./payload";
+import { createLimiter, mapLimit } from "./pool";
+import { scanStravaStages } from "./scan";
+import { parseScanScope, selectStagesForScan } from "./scanScope";
 import {
   FOUR_SOH_STRAVA_SCOPE,
   fourSohReturnPath,
@@ -60,6 +63,31 @@ describe("series scoring", () => {
     });
     expect(scored.inProgress.map((row) => row.riderKey)).toEqual(["cam"]);
     expect(scored.inProgress[0]).toMatchObject({ qualified: false, stageCount: 2, bonusSeconds: 0, totalSeconds: 110 });
+    expect(seriesStandings(scored).map((row) => row.riderKey)).toEqual(["ada", "bea", "cam"]);
+  });
+
+  it("lists qualified riders ahead of in-progress riders, with 2 stages before 1", () => {
+    const scored = scoreSeries([
+      { riderKey: "fast-three", displayName: "Fast Three", division: "mens", stageKey: "autumn", elapsedSeconds: 100 },
+      { riderKey: "fast-three", displayName: "Fast Three", division: "mens", stageKey: "winter", elapsedSeconds: 100 },
+      { riderKey: "fast-three", displayName: "Fast Three", division: "mens", stageKey: "spring", elapsedSeconds: 100 },
+      { riderKey: "slow-three", displayName: "Slow Three", division: "womens", stageKey: "autumn", elapsedSeconds: 400 },
+      { riderKey: "slow-three", displayName: "Slow Three", division: "womens", stageKey: "winter", elapsedSeconds: 400 },
+      { riderKey: "slow-three", displayName: "Slow Three", division: "womens", stageKey: "spring", elapsedSeconds: 400 },
+      { riderKey: "two-slow", displayName: "Two Slow", division: "mens", stageKey: "autumn", elapsedSeconds: 500 },
+      { riderKey: "two-slow", displayName: "Two Slow", division: "mens", stageKey: "winter", elapsedSeconds: 500 },
+      { riderKey: "two-fast", displayName: "Two Fast", division: "womens", stageKey: "autumn", elapsedSeconds: 50 },
+      { riderKey: "two-fast", displayName: "Two Fast", division: "womens", stageKey: "winter", elapsedSeconds: 50 },
+      { riderKey: "one-fast", displayName: "One Fast", division: "mens", stageKey: "autumn", elapsedSeconds: 10 },
+    ]);
+
+    expect(seriesStandings(scored).map((row) => [row.riderKey, row.qualified, row.stageCount])).toEqual([
+      ["fast-three", true, 3],
+      ["slow-three", true, 3],
+      ["two-fast", false, 2],
+      ["two-slow", false, 2],
+      ["one-fast", false, 1],
+    ]);
   });
 
   it("keeps the faster effort when the same stage is submitted twice", () => {
@@ -259,5 +287,224 @@ describe("schema", () => {
     expect(sql.toLowerCase()).not.toContain("refresh_token");
     expect(UPSERT_STRAVA_RESULT_SQL).toContain("ON CONFLICT (strava_athlete_id, stage_id) WHERE strava_athlete_id IS NOT NULL");
     expect(UPSERT_STRAVA_RESULT_SQL).toContain("foursoh_results.elapsed_seconds > EXCLUDED.elapsed_seconds");
+  });
+});
+
+describe("bounded concurrency", () => {
+  it("never runs more than the limit at once and keeps input order", async () => {
+    let active = 0;
+    let max = 0;
+    const results = await mapLimit([0, 1, 2, 3, 4, 5], 2, async (item) => {
+      active += 1;
+      max = Math.max(max, active);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      active -= 1;
+      return item * 10;
+    });
+    expect(max).toBe(2);
+    expect(results).toEqual([0, 10, 20, 30, 40, 50]);
+  });
+
+  it("preserves order when a later item finishes first", async () => {
+    const results = await mapLimit([30, 5, 15], 3, async (delay) => {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return delay;
+    });
+    expect(results).toEqual([30, 5, 15]);
+  });
+
+  it("frees a slot after a task fails", async () => {
+    const run = createLimiter(1);
+    await expect(
+      run(async () => {
+        throw new Error("nope");
+      })
+    ).rejects.toThrow("nope");
+    await expect(run(async () => "ok")).resolves.toBe("ok");
+  });
+});
+
+describe("scan stage selection", () => {
+  const betweenStages = new Date("2026-12-17T20:00:00.000Z");
+
+  function keys(stages: { seasonKey: string; stageKey: string }[]) {
+    return stages.map((stage) => `${stage.seasonKey}:${stage.stageKey}`);
+  }
+
+  it("scans every started stage for a new rider", () => {
+    const selected = selectStagesForScan(STAGE_SEEDS, { scope: "auto", isReturningRider: false, now: betweenStages });
+    expect(selected.scanScope).toBe("all");
+    expect(keys(selected.stages)).toEqual([
+      "2026-2027:autumn",
+      "2025-2026:autumn",
+      "2025-2026:winter",
+      "2025-2026:spring",
+      "2025-2026:summer",
+      "2024-2025:autumn",
+      "2024-2025:winter",
+      "2024-2025:spring",
+      "2024-2025:summer",
+    ]);
+  });
+
+  it("scans only the current season for a returning rider", () => {
+    const selected = selectStagesForScan(STAGE_SEEDS, { scope: "auto", isReturningRider: true, now: betweenStages });
+    expect(selected.scanScope).toBe("current");
+    expect(keys(selected.stages)).toEqual(["2026-2027:autumn"]);
+  });
+
+  it("scans every started stage when scope is all", () => {
+    const selected = selectStagesForScan(STAGE_SEEDS, { scope: "all", isReturningRider: true, now: betweenStages });
+    expect(selected.scanScope).toBe("all");
+    expect(selected.stages).toHaveLength(9);
+    expect(keys(selected.stages)).toEqual(
+      keys(selectStagesForScan(STAGE_SEEDS, { scope: "auto", isReturningRider: false, now: betweenStages }).stages)
+    );
+  });
+
+  it("limits an explicit current scope to the current season", () => {
+    const selected = selectStagesForScan(STAGE_SEEDS, { scope: "current", isReturningRider: false, now: betweenStages });
+    expect(selected.scanScope).toBe("current");
+    expect(keys(selected.stages)).toEqual(["2026-2027:autumn"]);
+    const duringWinter = selectStagesForScan(STAGE_SEEDS, {
+      scope: "auto",
+      isReturningRider: true,
+      now: new Date("2026-12-19T18:00:00.000Z"),
+    });
+    expect(keys(duringWinter.stages)).toEqual(["2026-2027:autumn", "2026-2027:winter"]);
+  });
+
+  it("treats a missing or unknown scope as auto", () => {
+    expect(parseScanScope(undefined)).toBe("auto");
+    expect(parseScanScope({})).toBe("auto");
+    expect(parseScanScope({ scope: "all" })).toBe("all");
+    expect(parseScanScope({ scope: "current" })).toBe("current");
+    expect(parseScanScope({ scope: "later" })).toBe("auto");
+  });
+});
+
+describe("parallel Strava scan", () => {
+  const now = new Date("2026-12-17T20:00:00.000Z");
+  const stages = STAGE_SEEDS.map((stage, index) => ({ id: index + 1, ...stage, notes: null }));
+
+  it("caps in-flight Strava requests while stage windows run together", async () => {
+    let active = 0;
+    let maxActive = 0;
+    let entered = 0;
+    let overflow = false;
+    let releaseGate: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    const fetchImpl: typeof fetch = async (input) => {
+      active += 1;
+      entered += 1;
+      maxActive = Math.max(maxActive, active);
+      if (entered === 4) {
+        await Promise.resolve();
+        overflow = active > 4;
+        releaseGate();
+      }
+      await gate;
+      active -= 1;
+      const url = String(input);
+      const body = url.includes("/athlete/activities") ? [] : { firstname: "Ada", lastname: "Lovelace", type: "Ride", segment_efforts: [] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    };
+
+    const result = await Promise.race([
+      scanStravaStages({
+        accessToken: "access-token-value",
+        athleteId: 42,
+        stages,
+        secret: SECRET,
+        now,
+        fetchImpl,
+      }),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error("stage windows did not run concurrently")), 1000);
+      }),
+    ]);
+
+    expect(overflow).toBe(false);
+    expect(maxActive).toBe(4);
+    expect(result).toMatchObject({ ok: true, response: { suggestedName: "Ada Lovelace", efforts: [] } });
+    expect(JSON.stringify(result)).not.toContain("access-token-value");
+  });
+
+  it("keeps the ride filter and signs only the fastest in-window effort", async () => {
+    const detailIds: number[] = [];
+    const fetchImpl: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/athlete/activities")) {
+        return new Response(
+          JSON.stringify([
+            { id: 1, type: "Ride", private: true, start_date: "2026-09-18T16:00:00Z" },
+            { id: 2, type: "EBikeRide", start_date: "2026-09-18T16:00:00Z" },
+            { id: 3, type: "VirtualRide", start_date: "2026-09-18T16:00:00Z" },
+            { id: 6, type: "Ride", start_date: "2026-09-18T05:00:00Z" },
+            { id: 4, type: "Ride", sport_type: "MountainBikeRide", start_date: "2026-09-18T16:00:00Z" },
+            { id: 5, type: "Ride", start_date: "2026-09-18T17:00:00Z" },
+            { id: 7, type: "Ride", start_date: "2025-09-19T16:00:00Z" },
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      const detail = /\/activities\/(\d+)/.exec(url);
+      if (detail) {
+        const id = Number(detail[1]);
+        detailIds.push(id);
+        const elapsed = id === 4 ? 800 : id === 5 ? 1000 : 700;
+        return new Response(
+          JSON.stringify({
+            type: "Ride",
+            segment_efforts: [
+              { elapsed_time: elapsed + 100, moving_time: elapsed, start_date: "2026-09-18T16:00:00Z", segment: { id: 7977451 } },
+              { elapsed_time: elapsed, moving_time: elapsed, start_date: "2026-09-18T18:00:00Z", segment: { id: 7977451 } },
+              { elapsed_time: 100, start_date: "2026-09-18T18:00:00Z", segment: { id: 1 } },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ firstname: "Colt", lastname: "Jones" }), { status: 200 });
+    };
+
+    const autumn = stages.filter((stage) => stage.stageKey === "autumn" && (stage.seasonKey === "2026-2027" || stage.seasonKey === "2025-2026"));
+    const result = await scanStravaStages({
+      accessToken: "access-token-value",
+      athleteId: 42,
+      stages: autumn,
+      secret: SECRET,
+      now,
+      fetchImpl,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(detailIds.sort((a, b) => a - b)).toEqual([4, 5, 7]);
+    expect(result.response.efforts.map((effort) => [effort.seasonKey, effort.elapsedSeconds, effort.stravaActivityId])).toEqual([
+      ["2026-2027", 800, 4],
+      ["2025-2026", 700, 7],
+    ]);
+    const signed = verifyScanPayload(result.response.token, SECRET, now.getTime());
+    expect(signed?.efforts.map((effort) => effort.elapsedSeconds)).toEqual([800, 700]);
+    expect(JSON.stringify(result)).not.toContain("access-token-value");
+  });
+
+  it("stops the scan when Strava rate-limits an activity window", async () => {
+    const fetchImpl: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/athlete/activities")) return new Response("{}", { status: 429 });
+      return new Response(JSON.stringify({ firstname: "Ada", lastname: "Lovelace" }), { status: 200 });
+    };
+    const result = await scanStravaStages({
+      accessToken: "access-token-value",
+      athleteId: 42,
+      stages: stages.filter((stage) => stage.seasonKey === "2026-2027" && stage.stageKey === "autumn"),
+      secret: SECRET,
+      now,
+      fetchImpl,
+    });
+    expect(result).toMatchObject({ ok: false, status: 429, error: "strava_rate_limited" });
   });
 });
