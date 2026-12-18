@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import typography from "@tailwindcss/typography";
+import tailwindPlugin from "tailwindcss/plugin";
 
 const config: Config = {
   content: [
@@ -70,7 +71,12 @@ const config: Config = {
       },
     },
   },
-  plugins: [typography],
+  plugins: [
+    typography,
+    tailwindPlugin(({ addVariant }) => {
+      addVariant("soh-dark", ["&[data-theme=dark]", "[data-theme=dark] &"]);
+    }),
+  ],
 };
 
 export default config;

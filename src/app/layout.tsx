@@ -34,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${crimsonPro.variable}`}>
+    <html lang="en" className={`${inter.variable} ${crimsonPro.variable}`} suppressHydrationWarning>
       <body className={`${inter.className} antialiased`}>
         {children}
       </body>

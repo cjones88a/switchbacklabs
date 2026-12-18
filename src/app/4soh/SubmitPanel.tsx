@@ -221,13 +221,13 @@ export function SubmitPanel({
   return (
     <section
       aria-busy={busy}
-      className="rounded-2xl border border-gray-200 bg-white p-5 shadow-[0_10px_30px_-18px_rgba(17,24,39,0.35)] sm:p-6"
+      className="rounded-2xl border border-gray-200 bg-white p-5 shadow-[0_10px_30px_-18px_rgba(17,24,39,0.35)] soh-dark:border-slate-700 soh-dark:bg-slate-900 soh-dark:shadow-none sm:p-6"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="font-serif text-2xl font-light text-gray-900">Submit a ride</h2>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-gray-600">
-            Strava is read with <span className="font-medium text-gray-800">read,activity:read</span>. Private activities are not requested. The access token stays in an encrypted cookie for 15 minutes and is not saved in the database.
+          <h2 className="font-serif text-2xl font-light text-gray-900 soh-dark:text-slate-50">Submit a ride</h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-gray-600 soh-dark:text-slate-400">
+            Strava is read with <span className="font-medium text-gray-800 soh-dark:text-slate-200">read,activity:read</span>. Private activities are not requested. The access token stays in an encrypted cookie for 15 minutes and is not saved in the database.
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:items-stretch">
@@ -240,35 +240,35 @@ export function SubmitPanel({
         </div>
       </div>
 
-      {notice ? <p className="mt-4 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-800">{notice}</p> : null}
+      {notice ? <p className="mt-4 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-800 soh-dark:bg-slate-800 soh-dark:text-slate-100">{notice}</p> : null}
       {status ? (
-        <div ref={statusRef} className="mt-4 scroll-mt-24 rounded-2xl border-2 border-gray-900 bg-gray-50 px-5 py-5" role="status" aria-live="polite">
+        <div ref={statusRef} className="mt-4 scroll-mt-24 rounded-2xl border-2 border-gray-900 bg-gray-50 px-5 py-5 soh-dark:border-amber-300/70 soh-dark:bg-slate-800" role="status" aria-live="polite">
           <div className="flex items-start gap-4">
-            <span className="mt-0.5 h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" aria-hidden="true" />
+            <span className="mt-0.5 h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900 soh-dark:border-slate-600 soh-dark:border-t-amber-300" aria-hidden="true" />
             <div>
-              <p className="text-base font-semibold text-gray-900">{status.title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-gray-600">{status.subtitle}</p>
+              <p className="text-base font-semibold text-gray-900 soh-dark:text-slate-50">{status.title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-gray-600 soh-dark:text-slate-400">{status.subtitle}</p>
             </div>
           </div>
         </div>
       ) : null}
 
       {scan && scan.efforts.length === 0 ? (
-        <p className="mt-4 text-sm text-gray-700">No matching efforts were found in the stage windows through today. Nothing was saved.</p>
+        <p className="mt-4 text-sm text-gray-700 soh-dark:text-slate-300">No matching efforts were found in the stage windows through today. Nothing was saved.</p>
       ) : null}
       {scan?.truncated ? (
-        <p className="mt-4 text-sm text-gray-700">
+        <p className="mt-4 text-sm text-gray-700 soh-dark:text-slate-300">
           A stage window had more rides than this scan reads. The time shown is the fastest effort among the rides that were read.
         </p>
       ) : null}
       {scan?.scanScope === "current" ? (
-        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-gray-700">Quick scan checked the current season since you&apos;ve opted in before.</p>
+        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 soh-dark:border-slate-700 soh-dark:bg-slate-800 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-gray-700 soh-dark:text-slate-300">Quick scan checked the current season since you&apos;ve opted in before.</p>
           <button
             type="button"
             onClick={() => runScan("all")}
             disabled={busy}
-            className="inline-flex h-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 soh-dark:border-slate-600 soh-dark:bg-slate-900 soh-dark:text-slate-100 soh-dark:hover:bg-slate-800"
           >
             Scan past seasons too
           </button>
@@ -276,31 +276,31 @@ export function SubmitPanel({
       ) : null}
 
       {scan && scan.efforts.length > 0 ? (
-        <div className="mt-5 border-t border-gray-100 pt-5">
-          <h3 className="text-sm font-medium text-gray-900">Preview and confirm</h3>
-          <p className="mt-1 text-sm text-gray-600">Uncheck any effort you do not want on the public board. Times come from the verified scan and cannot be edited here.</p>
+        <div className="mt-5 border-t border-gray-100 pt-5 soh-dark:border-slate-800">
+          <h3 className="text-sm font-medium text-gray-900 soh-dark:text-slate-50">Preview and confirm</h3>
+          <p className="mt-1 text-sm text-gray-600 soh-dark:text-slate-400">Uncheck any effort you do not want on the public board. Times come from the verified scan and cannot be edited here.</p>
           <fieldset disabled={pending !== null} className="min-w-0">
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
-                <span className="mb-1 block text-gray-700">Display name</span>
+                <span className="mb-1 block text-gray-700 soh-dark:text-slate-300">Display name</span>
                 <input
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   maxLength={80}
                   aria-describedby="display-name-hint"
-                  className="h-11 w-full rounded-md border border-gray-300 px-3 text-gray-900"
+                  className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-gray-900 soh-dark:border-slate-600 soh-dark:bg-slate-950 soh-dark:text-slate-100"
                   autoComplete="nickname"
                 />
-                <span id="display-name-hint" className="mt-1 block text-xs leading-snug text-gray-500">
+                <span id="display-name-hint" className="mt-1 block text-xs leading-snug text-gray-500 soh-dark:text-slate-400">
                   Displayed publicly as first initial + last name (e.g. C. Jones)
                 </span>
               </label>
               <label className="block text-sm">
-                <span className="mb-1 block text-gray-700">Division</span>
+                <span className="mb-1 block text-gray-700 soh-dark:text-slate-300">Division</span>
                 <select
                   value={division}
                   onChange={(event) => setDivision(event.target.value as Division | "")}
-                  className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-gray-900"
+                  className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-gray-900 soh-dark:border-slate-600 soh-dark:bg-slate-950 soh-dark:text-slate-100"
                 >
                   <option value="">Choose a division</option>
                   {DIVISION_IDS.map((id) => (
@@ -311,17 +311,17 @@ export function SubmitPanel({
                 </select>
               </label>
             </div>
-            <ul className="mt-4 divide-y divide-gray-100 rounded-xl border border-gray-200">
+            <ul className="mt-4 divide-y divide-gray-100 rounded-xl border border-gray-200 soh-dark:divide-slate-800 soh-dark:border-slate-700">
               {scan.efforts.map((effort) => (
                 <EffortRow key={effort.stageId} effort={effort} checked={checked.includes(effort.stageId)} onToggle={() => toggle(effort.stageId)} />
               ))}
             </ul>
-            <label className="mt-4 flex items-start gap-3 text-sm text-gray-800">
+            <label className="mt-4 flex items-start gap-3 text-sm text-gray-800 soh-dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={consent}
                 onChange={(event) => setConsent(event.target.checked)}
-                className="mt-1 h-4 w-4"
+                className="mt-1 h-4 w-4 accent-gray-900 soh-dark:accent-amber-300"
               />
               <span>
                 Publish my display name, division, and the selected times on the public leaderboard. I can remove them later.{" "}
@@ -335,7 +335,7 @@ export function SubmitPanel({
               type="button"
               disabled={!canPublish}
               onClick={publish}
-              className="mt-4 inline-flex h-11 items-center justify-center rounded-md bg-gray-900 px-4 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-300"
+              className="mt-4 inline-flex h-11 items-center justify-center rounded-md bg-gray-900 px-4 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-300 soh-dark:bg-slate-100 soh-dark:text-slate-950 soh-dark:hover:bg-white soh-dark:disabled:bg-slate-700 soh-dark:disabled:text-slate-400"
             >
               {pending === "publish" ? "Publishing…" : "Confirm and publish"}
             </button>
@@ -344,16 +344,16 @@ export function SubmitPanel({
       ) : null}
 
       {removeReady ? (
-        <div className="mt-5 border-t border-gray-100 pt-5">
-          <h3 className="text-sm font-medium text-gray-900">Remove my results</h3>
-          <p className="mt-1 text-sm leading-relaxed text-gray-600">
+        <div className="mt-5 border-t border-gray-100 pt-5 soh-dark:border-slate-800">
+          <h3 className="text-sm font-medium text-gray-900 soh-dark:text-slate-50">Remove my results</h3>
+          <p className="mt-1 text-sm leading-relaxed text-gray-600 soh-dark:text-slate-400">
             This deletes your leaderboard row and every time tied to it. Strava itself is not changed. The temporary access cookie is cleared after this click.
           </p>
           <button
             type="button"
             onClick={removeResults}
             disabled={busy}
-            className="mt-4 inline-flex h-11 items-center justify-center rounded-md border border-gray-900 px-4 text-sm font-medium text-gray-900 disabled:opacity-50"
+            className="mt-4 inline-flex h-11 items-center justify-center rounded-md border border-gray-900 px-4 text-sm font-medium text-gray-900 disabled:opacity-50 soh-dark:border-slate-300 soh-dark:text-slate-100"
           >
             {pending === "remove" ? "Removing…" : "Delete my results"}
           </button>
@@ -373,7 +373,7 @@ function awardCaption(effort: ScanEffortView): string | null {
 function AwardCaption({ effort }: { effort: ScanEffortView }) {
   const caption = awardCaption(effort);
   if (!caption) return null;
-  return <p className="mt-0.5 text-[11px] leading-tight text-gray-400">{caption}</p>;
+  return <p className="mt-0.5 text-[11px] leading-tight text-gray-400 soh-dark:text-slate-500">{caption}</p>;
 }
 
 function StravaAction({
@@ -393,8 +393,8 @@ function StravaAction({
 }) {
   const size = compact ? "h-8 whitespace-nowrap px-3 text-xs" : "h-11 px-4 text-sm";
   const className = primary
-    ? `inline-flex items-center justify-center rounded-md bg-gray-900 font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-700 disabled:hover:bg-gray-300 ${size}`
-    : `inline-flex items-center justify-center rounded-md border border-gray-300 bg-white font-medium text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 ${size}`;
+    ? `inline-flex items-center justify-center rounded-md bg-gray-900 font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-700 disabled:hover:bg-gray-300 soh-dark:bg-slate-100 soh-dark:text-slate-950 soh-dark:hover:bg-white soh-dark:disabled:bg-slate-700 soh-dark:disabled:text-slate-400 soh-dark:disabled:hover:bg-slate-700 ${size}`
+    : `inline-flex items-center justify-center rounded-md border border-gray-300 bg-white font-medium text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 soh-dark:border-slate-600 soh-dark:bg-slate-900 soh-dark:text-slate-100 soh-dark:hover:bg-slate-800 ${size}`;
   if (disabled) {
     return (
       <button type="button" disabled className={className}>
@@ -412,15 +412,15 @@ function StravaAction({
 function EffortRow({ effort, checked, onToggle }: { effort: ScanEffortView; checked: boolean; onToggle: () => void }) {
   return (
     <li className="flex items-start gap-3 px-3 py-3">
-      <input type="checkbox" checked={checked} onChange={onToggle} className="mt-1 h-4 w-4" aria-label={`Include ${effort.label} ${effort.seasonKey}`} />
+      <input type="checkbox" checked={checked} onChange={onToggle} className="mt-1 h-4 w-4 accent-gray-900 soh-dark:accent-amber-300" aria-label={`Include ${effort.label} ${effort.seasonKey}`} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-gray-900">
+        <p className="text-sm font-medium text-gray-900 soh-dark:text-slate-50">
           {effort.label} {effort.seasonKey}
         </p>
-        <p className="text-xs text-gray-500">{formatStageDates(effort.startDate, effort.endDate)}</p>
+        <p className="text-xs text-gray-500 soh-dark:text-slate-400">{formatStageDates(effort.startDate, effort.endDate)}</p>
         <AwardCaption effort={effort} />
       </div>
-      <p className="font-medium tabular-nums text-gray-900">{formatClock(effort.elapsedSeconds)}</p>
+      <p className="font-medium tabular-nums text-gray-900 soh-dark:text-slate-50">{formatClock(effort.elapsedSeconds)}</p>
     </li>
   );
 }
