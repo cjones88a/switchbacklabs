@@ -5,6 +5,17 @@ export type LeaderCandidate = {
   division: string;
 };
 
+export type BoardView = "overall" | "climb" | "descent";
+
+/** Yellow is Overall. Polka dot is Climbing. Red is Descending. */
+export type LeaderJersey = "yellow" | "polka" | "red";
+
+export function jerseyForBoard(view: BoardView): LeaderJersey {
+  if (view === "climb") return "polka";
+  if (view === "descent") return "red";
+  return "yellow";
+}
+
 /**
  * Rider keys of the #1 rider in each division present in `rows`.
  * `rows` must already be in the order the board displays them.
@@ -23,6 +34,19 @@ export function divisionLeaderKeys(rows: LeaderCandidate[]): Set<string> {
     leaders.add(row.riderKey);
   }
   return leaders;
+}
+
+/**
+ * Jersey for each division leader on a board view.
+ * `rows` must already be in the order that view displays.
+ * The same leader rule as Overall applies to Climbing and Descending:
+ * the first rider in each division, including a 1- or 2-stage leader.
+ */
+export function assignLeaderJerseys(view: BoardView, rows: LeaderCandidate[]): Map<string, LeaderJersey> {
+  const jersey = jerseyForBoard(view);
+  const assigned = new Map<string, LeaderJersey>();
+  for (const riderKey of divisionLeaderKeys(rows)) assigned.set(riderKey, jersey);
+  return assigned;
 }
 
 export function divisionLeaderLabel(division: string): string {

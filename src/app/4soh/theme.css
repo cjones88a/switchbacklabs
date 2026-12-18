@@ -12,3 +12,43 @@ html[data-theme="dark"] ::-moz-selection {
   background-color: #b45309;
   color: #fffbeb;
 }
+
+/* 4px white rail with red dots, in the same slot as the gold and red leader bars. */
+.soh-polka-rail {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><rect width='4' height='5' fill='white'/><circle cx='2' cy='2.5' r='1.25' fill='%23DC2626'/></svg>");
+  background-size: 4px 5px;
+  background-repeat: repeat-y;
+  background-position: left top;
+  background-origin: border-box;
+  background-clip: border-box;
+}
+
+/* Women's rose, with the polka rail on the left. One image so the wash and the dots layer. */
+.soh-womens-polka {
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><rect width='4' height='5' fill='white'/><circle cx='2' cy='2.5' r='1.25' fill='%23DC2626'/></svg>"),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.96), rgb(255, 241, 242) 34%);
+  background-size: 4px 5px, auto;
+  background-repeat: repeat-y, no-repeat;
+  background-position: left top, left top;
+  background-origin: border-box;
+  background-clip: border-box;
+}
+
+.soh-womens-polka:hover {
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><rect width='4' height='5' fill='white'/><circle cx='2' cy='2.5' r='1.25' fill='%23DC2626'/></svg>"),
+    linear-gradient(90deg, #fff, rgb(255, 228, 230) 34%);
+}
+
+html[data-theme="dark"] .soh-womens-polka {
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><rect width='4' height='5' fill='white'/><circle cx='2' cy='2.5' r='1.25' fill='%23DC2626'/></svg>"),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(244, 63, 94, 0.2) 36%, rgba(244, 63, 94, 0.1));
+}
+
+html[data-theme="dark"] .soh-womens-polka:hover {
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><rect width='4' height='5' fill='white'/><circle cx='2' cy='2.5' r='1.25' fill='%23DC2626'/></svg>"),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(244, 63, 94, 0.26) 36%, rgba(244, 63, 94, 0.14));
+}
