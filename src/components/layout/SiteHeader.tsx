@@ -4,7 +4,7 @@ import SwitchbackMark from "@/components/brand/SwitchbackMark";
 
 export default function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-line">
+    <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur soh-dark:border-slate-800 soh-dark:bg-slate-950/90 soh-dark:text-slate-100">
       <div className="container-std h-16 md:h-24 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 text-lg font-semibold shrink-0">
           <SwitchbackMark className="h-7 w-7" />

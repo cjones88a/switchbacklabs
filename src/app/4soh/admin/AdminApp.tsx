@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { DIVISION_IDS, DIVISION_LABEL, divisionLabel } from "@/lib/foursoh/divisions";
 import { formatClock } from "@/lib/foursoh/format";
 import type { BoardResult, BoardStatus, StageRow } from "@/lib/foursoh/types";
+import { ThemeToggle } from "../ThemeToggle";
 
-const field = "h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-sm";
+const field = "h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 soh-dark:border-slate-600 soh-dark:bg-slate-950 soh-dark:text-slate-100";
 
 export function AdminApp({ status, stages, results, seasons }: { status: BoardStatus; stages: StageRow[]; results: BoardResult[]; seasons: string[] }) {
   const [season, setSeason] = useState(seasons[0] ?? "2026-2027");
@@ -43,31 +44,34 @@ export function AdminApp({ status, stages, results, seasons }: { status: BoardSt
     <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.18em] text-gray-500">Admin</p>
-          <h1 className="mt-2 font-serif text-4xl font-light text-gray-900">Four Seasons of Horsetooth</h1>
+          <p className="text-[11px] uppercase tracking-[0.18em] text-gray-500 soh-dark:text-slate-400">Admin</p>
+          <h1 className="mt-2 font-serif text-4xl font-light text-gray-900 soh-dark:text-slate-50">Four Seasons of Horsetooth</h1>
         </div>
-        <button
-          type="button"
-          className="h-11 rounded-md border border-gray-300 px-4 text-sm"
-          onClick={() => send("/api/4soh/admin/logout", "POST")}
-        >
-          Sign out
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="h-11 rounded-md border border-gray-300 px-4 text-sm soh-dark:border-slate-600 soh-dark:text-slate-100"
+            onClick={() => send("/api/4soh/admin/logout", "POST")}
+          >
+            Sign out
+          </button>
+        </div>
       </div>
 
       {status === "unconfigured" ? (
-        <p className="mt-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
+        <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 soh-dark:border-amber-400/40 soh-dark:bg-amber-400/10 soh-dark:text-amber-100">
           DATABASE_URL is not set. Stage edits and manual results stay unavailable until the database is connected.
         </p>
       ) : null}
       {status === "error" ? (
-        <p className="mt-6 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-800">The database could not be read. Nothing was changed.</p>
+        <p className="mt-6 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 soh-dark:border-slate-700 soh-dark:bg-slate-900 soh-dark:text-slate-200">The database could not be read. Nothing was changed.</p>
       ) : null}
-      {notice ? <p className="mt-4 text-sm text-gray-800">{notice}</p> : null}
+      {notice ? <p className="mt-4 text-sm text-gray-800 soh-dark:text-slate-200">{notice}</p> : null}
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="text-sm">
-          <span className="mb-1 block text-gray-600">Season</span>
+          <span className="mb-1 block text-gray-600 soh-dark:text-slate-400">Season</span>
           <select className={field} value={season} onChange={(event) => setSeason(event.target.value)}>
             {seasons.map((item) => (
               <option key={item} value={item}>
@@ -76,31 +80,31 @@ export function AdminApp({ status, stages, results, seasons }: { status: BoardSt
             ))}
           </select>
         </label>
-        <a className="inline-flex h-11 items-center rounded-md bg-gray-900 px-4 text-sm font-medium text-white" href={`/api/4soh/admin/export?season=${encodeURIComponent(season)}`}>
+        <a className="inline-flex h-11 items-center rounded-md bg-gray-900 px-4 text-sm font-medium text-white soh-dark:bg-slate-100 soh-dark:text-slate-950" href={`/api/4soh/admin/export?season=${encodeURIComponent(season)}`}>
           Export CSV
         </a>
       </div>
 
       <section className="mt-8">
-        <h2 className="font-serif text-2xl font-light">Stages</h2>
+        <h2 className="font-serif text-2xl font-light text-gray-900 soh-dark:text-slate-50">Stages</h2>
         <div className="mt-4 space-y-4">
           {seasonStages.map((stage) => (
             <StageEditor key={stage.id} stage={stage} disabled={pending || status !== "ready"} onSave={(body) => send("/api/4soh/admin/stages", "PATCH", body)} />
           ))}
-          {seasonStages.length === 0 ? <p className="text-sm text-gray-600">No stages stored for this season.</p> : null}
+          {seasonStages.length === 0 ? <p className="text-sm text-gray-600 soh-dark:text-slate-400">No stages stored for this season.</p> : null}
         </div>
         <NewStageForm disabled={pending || status !== "ready"} onCreate={(body) => send("/api/4soh/admin/stages", "POST", body)} />
       </section>
 
       <section className="mt-10">
-        <h2 className="font-serif text-2xl font-light">Manual result</h2>
+        <h2 className="font-serif text-2xl font-light text-gray-900 soh-dark:text-slate-50">Manual result</h2>
         <ManualForm stages={seasonStages} disabled={pending || status !== "ready"} onCreate={(body) => send("/api/4soh/admin/results", "POST", body)} />
-        <ul className="mt-4 divide-y divide-gray-100 rounded-2xl border border-gray-200">
+        <ul className="mt-4 divide-y divide-gray-100 rounded-2xl border border-gray-200 soh-dark:divide-slate-800 soh-dark:border-slate-700">
           {seasonResults.map((result) => (
             <li key={result.resultId} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
               <div>
-                <p className="font-medium text-gray-900">{result.displayName}</p>
-                <p className="text-xs text-gray-500">
+                <p className="font-medium text-gray-900 soh-dark:text-slate-50">{result.displayName}</p>
+                <p className="text-xs text-gray-500 soh-dark:text-slate-400">
                   {divisionLabel(result.division)} · {result.stageKey} · {formatClock(result.elapsedSeconds)} · {result.source}
                 </p>
               </div>
@@ -108,17 +112,17 @@ export function AdminApp({ status, stages, results, seasons }: { status: BoardSt
                 <button
                   type="button"
                   disabled={pending || status !== "ready"}
-                  className="h-10 rounded-md border border-gray-300 px-3 text-xs"
+                  className="h-10 rounded-md border border-gray-300 px-3 text-xs soh-dark:border-slate-600 soh-dark:text-slate-100"
                   onClick={() => send("/api/4soh/admin/results", "DELETE", { id: result.resultId })}
                 >
                   Delete
                 </button>
               ) : (
-                <span className="text-xs text-gray-400">Rider removes</span>
+                <span className="text-xs text-gray-400 soh-dark:text-slate-500">Rider removes</span>
               )}
             </li>
           ))}
-          {seasonResults.length === 0 ? <li className="px-4 py-6 text-sm text-gray-600">No results for this season.</li> : null}
+          {seasonResults.length === 0 ? <li className="px-4 py-6 text-sm text-gray-600 soh-dark:text-slate-400">No results for this season.</li> : null}
         </ul>
       </section>
     </main>
@@ -140,14 +144,14 @@ function StageEditor({
   const [notes, setNotes] = useState(stage.notes ?? "");
   return (
     <form
-      className="grid gap-3 rounded-2xl border border-gray-200 p-4 sm:grid-cols-2"
+      className="grid gap-3 rounded-2xl border border-gray-200 p-4 soh-dark:border-slate-700 soh-dark:bg-slate-900 sm:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
         onSave({ id: stage.id, startDate, endDate, segmentId: Number(segmentId), notes });
       }}
     >
-      <p className="sm:col-span-2 text-sm font-medium text-gray-900">
-        {stage.label} <span className="font-normal text-gray-500">{stage.stageKey}</span>
+      <p className="sm:col-span-2 text-sm font-medium text-gray-900 soh-dark:text-slate-50">
+        {stage.label} <span className="font-normal text-gray-500 soh-dark:text-slate-400">{stage.stageKey}</span>
       </p>
       <label className="text-sm">
         Start
@@ -165,7 +169,7 @@ function StageEditor({
         Notes
         <input className={field} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Weather shift" />
       </label>
-      <button type="submit" disabled={disabled || stage.id < 0} className="h-11 rounded-md bg-gray-900 px-4 text-sm font-medium text-white disabled:bg-gray-300 sm:col-span-2">
+      <button type="submit" disabled={disabled || stage.id < 0} className="h-11 rounded-md bg-gray-900 px-4 text-sm font-medium text-white disabled:bg-gray-300 soh-dark:bg-slate-100 soh-dark:text-slate-950 soh-dark:disabled:bg-slate-700 soh-dark:disabled:text-slate-400 sm:col-span-2">
         Save stage
       </button>
     </form>
@@ -185,13 +189,13 @@ function NewStageForm({
   }
   return (
     <form
-      className="mt-4 grid gap-3 rounded-2xl border border-dashed border-gray-300 p-4 sm:grid-cols-2"
+      className="mt-4 grid gap-3 rounded-2xl border border-dashed border-gray-300 p-4 soh-dark:border-slate-600 sm:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
         onCreate(form);
       }}
     >
-      <p className="sm:col-span-2 text-sm font-medium text-gray-900">Add a stage</p>
+      <p className="sm:col-span-2 text-sm font-medium text-gray-900 soh-dark:text-slate-50">Add a stage</p>
       <input className={field} placeholder="2026-2027" value={form.seasonKey} onChange={(event) => set("seasonKey", event.target.value)} />
       <input className={field} placeholder="stage key" value={form.stageKey} onChange={(event) => set("stageKey", event.target.value)} />
       <input className={field} placeholder="Label" value={form.label} onChange={(event) => set("label", event.target.value)} />
@@ -199,7 +203,7 @@ function NewStageForm({
       <input type="date" className={field} value={form.startDate} onChange={(event) => set("startDate", event.target.value)} />
       <input type="date" className={field} value={form.endDate} onChange={(event) => set("endDate", event.target.value)} />
       <input className={`${field} sm:col-span-2`} placeholder="Notes" value={form.notes} onChange={(event) => set("notes", event.target.value)} />
-      <button type="submit" disabled={disabled} className="h-11 rounded-md border border-gray-900 px-4 text-sm font-medium disabled:opacity-40 sm:col-span-2">
+      <button type="submit" disabled={disabled} className="h-11 rounded-md border border-gray-900 px-4 text-sm font-medium soh-dark:border-slate-300 soh-dark:text-slate-100 disabled:opacity-40 sm:col-span-2">
         Add stage
       </button>
     </form>
@@ -245,7 +249,7 @@ function ManualForm({
       </select>
       <input className={field} placeholder="Time, 20:15 or seconds" value={elapsed} onChange={(event) => setElapsed(event.target.value)} />
       <input type="date" className={field} value={riddenOn} onChange={(event) => setRiddenOn(event.target.value)} />
-      <button type="submit" disabled={disabled || stages.length === 0} className="h-11 rounded-md bg-gray-900 px-4 text-sm font-medium text-white disabled:bg-gray-300">
+      <button type="submit" disabled={disabled || stages.length === 0} className="h-11 rounded-md bg-gray-900 px-4 text-sm font-medium text-white disabled:bg-gray-300 soh-dark:bg-slate-100 soh-dark:text-slate-950 soh-dark:disabled:bg-slate-700 soh-dark:disabled:text-slate-400">
         Add manual result
       </button>
     </form>
