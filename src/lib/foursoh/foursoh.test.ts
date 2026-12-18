@@ -6,6 +6,9 @@ import { effectiveScanWindow, isInstantInStageWindow, stageWindowFromDates } fro
 import { fastestSegmentEffort, isIgnoredRide, pickFastest, sameActivitySeconds } from "./rides";
 import { UPSERT_STRAVA_RESULT_SQL } from "./sql";
 import { renderFourSohSchemaSql } from "./schema";
+import { formatPublicRiderName } from "./format";
+import { formatGap, gapBehindSeriesLeader, gapBehindStageLeader } from "./gaps";
+import { divisionLeaderKeys } from "./leaders";
 import { scoreAwardSeries, scoreSeries, seriesStandings, resultWritePlan, ALL_FOUR_BONUS_SECONDS } from "./scoring";
 import { pickDefaultSeason } from "./seasons";
 import { CLIMB_SEGMENT_IDS, DESCENT_SEGMENT_IDS, STAGE_SEEDS } from "./stages";
@@ -103,6 +106,140 @@ describe("series scoring", () => {
     ]);
     expect(scored.qualified[0].times.find((stage) => stage.stageKey === "autumn")?.elapsedSeconds).toBe(400);
     expect(scored.qualified[0].countedSeconds).toBe(1200);
+  });
+});
+
+describe("division leaders", () => {
+  function ranked(riderKey: string, division: string, qualified = true) {
+    return { riderKey, division, ranked: qualified };
+  }
+
+  it("marks each division's first ranked rider in an all-divisions view", () => {
+    const leaders = divisionLeaderKeys([
+      ranked("colt", "mens"),
+      ranked("bea", "womens"),
+      ranked("john", "mens"),
+      ranked("mary", "womens"),
+      ranked("jamie", "junior"),
+      ranked("sam", "singlespeed"),
+      ranked("kit", "junior", false),
+    ]);
+    expect([...leaders]).toEqual(["colt", "bea", "jamie", "sam"]);
+  });
+
+  it("marks only the filtered division when the view is a single division", () => {
+    const leaders = divisionLeaderKeys([
+      ranked("bea", "womens"),
+      ranked("mary", "womens"),
+      ranked("cara", "womens", false),
+    ]);
+    expect([...leaders]).toEqual(["bea"]);
+  });
+
+  it("gives a stage view one leader per division that has a result", () => {
+    const leaders = divisionLeaderKeys([
+      ranked("traildog", "mens"),
+      ranked("sam", "singlespeed"),
+      ranked("colt", "mens"),
+      ranked("bea", "womens"),
+      ranked("jamie", "junior"),
+    ]);
+    expect([...leaders]).toEqual(["traildog", "sam", "bea", "jamie"]);
+  });
+
+  it("breaks a time tie by the board sort so only the first rider wears the jersey", () => {
+    const scored = scoreSeries([
+      { riderKey: "zoe", displayName: "Zoe Miles", division: "mens", stageKey: "autumn", elapsedSeconds: 400 },
+      { riderKey: "zoe", displayName: "Zoe Miles", division: "mens", stageKey: "winter", elapsedSeconds: 400 },
+      { riderKey: "zoe", displayName: "Zoe Miles", division: "mens", stageKey: "spring", elapsedSeconds: 400 },
+      { riderKey: "amy", displayName: "Amy Miles", division: "mens", stageKey: "autumn", elapsedSeconds: 400 },
+      { riderKey: "amy", displayName: "Amy Miles", division: "mens", stageKey: "winter", elapsedSeconds: 400 },
+      { riderKey: "amy", displayName: "Amy Miles", division: "mens", stageKey: "spring", elapsedSeconds: 400 },
+      { riderKey: "bea", displayName: "Bea Alvarez", division: "womens", stageKey: "autumn", elapsedSeconds: 500 },
+      { riderKey: "bea", displayName: "Bea Alvarez", division: "womens", stageKey: "winter", elapsedSeconds: 500 },
+      { riderKey: "bea", displayName: "Bea Alvarez", division: "womens", stageKey: "spring", elapsedSeconds: 500 },
+    ]);
+    const standings = seriesStandings(scored);
+    expect(standings.map((row) => row.riderKey)).toEqual(["amy", "zoe", "bea"]);
+    const leaders = divisionLeaderKeys(
+      standings.map((row) => ({ riderKey: row.riderKey, division: row.division, ranked: row.qualified }))
+    );
+    expect([...leaders]).toEqual(["amy", "bea"]);
+  });
+
+  it("omits a division that has no ranked rider", () => {
+    expect(
+      divisionLeaderKeys([
+        ranked("sam", "singlespeed", false),
+        ranked("kit", "junior", false),
+        ranked("mystery", "elite"),
+      ])
+    ).toEqual(new Set());
+    expect(divisionLeaderKeys([])).toEqual(new Set());
+  });
+});
+
+describe("public rider names", () => {
+  it("formats a full name as first initial and last name", () => {
+    expect(formatPublicRiderName("Colt Jones")).toBe("C. Jones");
+    expect(formatPublicRiderName("  Colt   Jones  ")).toBe("C. Jones");
+    expect(formatPublicRiderName("colt jones")).toBe("C. jones");
+  });
+
+  it("normalizes names that are already an initial", () => {
+    expect(formatPublicRiderName("C. Jones")).toBe("C. Jones");
+    expect(formatPublicRiderName("C Jones")).toBe("C. Jones");
+    expect(formatPublicRiderName("c. jones")).toBe("C. jones");
+    expect(formatPublicRiderName("J. Smith Jr.")).toBe("J. Smith Jr.");
+  });
+
+  it("keeps the remaining tokens of a multi-part name", () => {
+    expect(formatPublicRiderName("John Smith Jr.")).toBe("J. Smith Jr.");
+    expect(formatPublicRiderName("Mary Van Der Berg")).toBe("M. Van Der Berg");
+    expect(formatPublicRiderName("Ann Marie Smith")).toBe("A. Marie Smith");
+  });
+
+  it("leaves a single word unchanged and ignores a blank name", () => {
+    expect(formatPublicRiderName("TrailDog")).toBe("TrailDog");
+    expect(formatPublicRiderName("  TrailDog  ")).toBe("TrailDog");
+    expect(formatPublicRiderName("")).toBe("");
+    expect(formatPublicRiderName("   ")).toBe("");
+  });
+});
+
+describe("time back from the leader", () => {
+  it("formats gaps as +M:SS or +H:MM:SS", () => {
+    expect(formatGap(8 * 60 + 39)).toBe("+8:39");
+    expect(formatGap(37 * 60 + 34)).toBe("+37:34");
+    expect(formatGap(1 * 3600 + 2 * 60 + 14)).toBe("+1:02:14");
+    expect(formatGap(65)).toBe("+1:05");
+  });
+
+  it("measures a stage gap against the fastest time in the view and drops ties", () => {
+    expect(gapBehindStageLeader(900, 800)).toBe(100);
+    expect(gapBehindStageLeader(800, 800)).toBeNull();
+    expect(gapBehindStageLeader(700, 800)).toBeNull();
+  });
+
+  it("compares qualified series riders with the qualified leader, including the all-four bonus", () => {
+    const leader = { totalSeconds: -600, stageCount: 4, qualified: true };
+    expect(gapBehindSeriesLeader({ totalSeconds: 300, stageCount: 3, qualified: true }, leader)).toBe(900);
+    expect(gapBehindSeriesLeader(leader, leader)).toBeNull();
+    expect(gapBehindSeriesLeader({ totalSeconds: -700, stageCount: 4, qualified: true }, leader)).toBeNull();
+  });
+
+  it("omits a series gap when a rider has fewer stages than a qualified leader", () => {
+    const leader = { totalSeconds: 1800, stageCount: 3, qualified: true };
+    expect(gapBehindSeriesLeader({ totalSeconds: 400, stageCount: 1, qualified: false }, leader)).toBeNull();
+    expect(gapBehindSeriesLeader({ totalSeconds: 4000, stageCount: 2, qualified: false }, leader)).toBeNull();
+  });
+
+  it("compares an unqualified series leader only with the same stage count", () => {
+    const leader = { totalSeconds: 1000, stageCount: 2, qualified: false };
+    expect(gapBehindSeriesLeader({ totalSeconds: 1500, stageCount: 2, qualified: false }, leader)).toBe(500);
+    expect(gapBehindSeriesLeader({ totalSeconds: 400, stageCount: 1, qualified: false }, leader)).toBeNull();
+    expect(gapBehindSeriesLeader({ totalSeconds: 2000, stageCount: 1, qualified: false }, leader)).toBeNull();
+    expect(gapBehindSeriesLeader({ totalSeconds: 1000, stageCount: 2, qualified: false }, leader)).toBeNull();
   });
 });
 
@@ -587,7 +724,7 @@ describe("parallel Strava scan", () => {
 
     expect(overflow).toBe(false);
     expect(maxActive).toBe(4);
-    expect(result).toMatchObject({ ok: true, response: { suggestedName: "Ada Lovelace", efforts: [] } });
+    expect(result).toMatchObject({ ok: true, response: { suggestedName: "A. Lovelace", efforts: [] } });
     expect(JSON.stringify(result)).not.toContain("access-token-value");
   });
 
@@ -647,6 +784,7 @@ describe("parallel Strava scan", () => {
     ]);
     const signed = verifyScanPayload(result.response.token, SECRET, now.getTime());
     expect(signed?.efforts.map((effort) => effort.elapsedSeconds)).toEqual([800, 700]);
+    expect(result.response.suggestedName).toBe("C. Jones");
     expect(JSON.stringify(result)).not.toContain("access-token-value");
   });
 

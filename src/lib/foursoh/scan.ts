@@ -1,4 +1,5 @@
 import { activityStartsInWindow, effectiveScanWindow } from "./denver";
+import { formatPublicRiderName } from "./format";
 import { signScanPayload } from "./payload";
 import { createLimiter } from "./pool";
 import { fastestSegmentEffort, isIgnoredRide, pickFastest, type EffortCandidate } from "./rides";
@@ -54,7 +55,8 @@ function suggestedNameFromAthlete(body: unknown): string {
   const row = body as Record<string, unknown>;
   const first = typeof row.firstname === "string" ? row.firstname : "";
   const last = typeof row.lastname === "string" ? row.lastname : "";
-  return `${first} ${last}`.replace(/\s+/g, " ").trim().slice(0, 80);
+  const full = `${first} ${last}`.replace(/\s+/g, " ").trim();
+  return formatPublicRiderName(full).slice(0, 80);
 }
 
 type Listed = { ok: true; activities: Record<string, unknown>[] } | ScanFailure | { ok: false; halted: true };

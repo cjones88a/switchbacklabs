@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DIVISION_IDS, DIVISION_LABEL, isDivision, type Division } from "@/lib/foursoh/divisions";
-import { formatClock, formatStageDates } from "@/lib/foursoh/format";
+import { formatClock, formatPublicRiderName, formatStageDates } from "@/lib/foursoh/format";
 import type { ScanScopeRequest } from "@/lib/foursoh/scanScope";
 import type { ScanEffortView, ScanResponse } from "@/lib/foursoh/types";
 
@@ -81,7 +81,8 @@ export function SubmitPanel({
         setName((current) => {
           if (current.trim()) return current;
           const saved = typeof body.savedDisplayName === "string" ? body.savedDisplayName.trim() : "";
-          return saved || body.suggestedName;
+          if (saved) return saved;
+          return formatPublicRiderName(body.suggestedName);
         });
         setDivision((current) => current || (isDivision(body.savedDivision) ? body.savedDivision : ""));
         setChecked(body.efforts.map((effort) => effort.stageId));
@@ -203,6 +204,20 @@ export function SubmitPanel({
           }
         : null;
 
+  const expanded = Boolean(scan || notice || status || removeReady);
+  if (!expanded) {
+    return (
+      <div className="flex items-center gap-2">
+        <StravaAction href={submitHref} embed={embed} disabled={busy} primary compact>
+          Submit with Strava
+        </StravaAction>
+        <StravaAction href={removeHref} embed={embed} disabled={busy} compact>
+          Remove results
+        </StravaAction>
+      </div>
+    );
+  }
+
   return (
     <section
       aria-busy={busy}
@@ -272,9 +287,13 @@ export function SubmitPanel({
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   maxLength={80}
+                  aria-describedby="display-name-hint"
                   className="h-11 w-full rounded-md border border-gray-300 px-3 text-gray-900"
                   autoComplete="nickname"
                 />
+                <span id="display-name-hint" className="mt-1 block text-xs leading-snug text-gray-500">
+                  Displayed publicly as first initial + last name (e.g. C. Jones)
+                </span>
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block text-gray-700">Division</span>
@@ -362,17 +381,20 @@ function StravaAction({
   embed,
   disabled,
   primary,
+  compact,
   children,
 }: {
   href: string;
   embed: boolean;
   disabled: boolean;
   primary?: boolean;
+  compact?: boolean;
   children: string;
 }) {
+  const size = compact ? "h-8 whitespace-nowrap px-3 text-xs" : "h-11 px-4 text-sm";
   const className = primary
-    ? "inline-flex h-11 items-center justify-center rounded-md bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-700 disabled:hover:bg-gray-300"
-    : "inline-flex h-11 items-center justify-center rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50";
+    ? `inline-flex items-center justify-center rounded-md bg-gray-900 font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-700 disabled:hover:bg-gray-300 ${size}`
+    : `inline-flex items-center justify-center rounded-md border border-gray-300 bg-white font-medium text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 ${size}`;
   if (disabled) {
     return (
       <button type="button" disabled className={className}>
