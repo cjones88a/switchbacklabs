@@ -3,12 +3,17 @@ import { normalizeEnvValue } from "../trainingGate";
 
 export const SCAN_PAYLOAD_TTL_MS = 15 * 60 * 1000;
 
+/** Combined climb or descent time stays inside three days of segment time. */
+export const AWARD_SECONDS_MAX = 86400 * 3;
+
 export type SignedEffort = {
   stageId: number;
   elapsedSeconds: number;
   movingSeconds: number | null;
   stravaActivityId: number;
   riddenAt: string;
+  climbSeconds: number | null;
+  descentSeconds: number | null;
 };
 
 export type SignedScan = {
@@ -32,6 +37,11 @@ function isPositiveInt(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
+function isAwardSeconds(value: unknown): value is number | null {
+  if (value === null) return true;
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= AWARD_SECONDS_MAX;
+}
+
 function isEffort(value: unknown): value is SignedEffort {
   if (!value || typeof value !== "object") return false;
   const row = value as Partial<SignedEffort>;
@@ -40,6 +50,7 @@ function isEffort(value: unknown): value is SignedEffort {
   }
   if (row.elapsedSeconds > 86400) return false;
   if (row.movingSeconds != null && (!isPositiveInt(row.movingSeconds) || row.movingSeconds > 86400)) return false;
+  if (!isAwardSeconds(row.climbSeconds) || !isAwardSeconds(row.descentSeconds)) return false;
   if (typeof row.riddenAt !== "string" || Number.isNaN(Date.parse(row.riddenAt))) return false;
   return true;
 }
@@ -56,6 +67,8 @@ export function signScanPayload(payload: SignedScan, secret: string | undefined,
       movingSeconds: effort.movingSeconds,
       stravaActivityId: effort.stravaActivityId,
       riddenAt: effort.riddenAt,
+      climbSeconds: effort.climbSeconds ?? null,
+      descentSeconds: effort.descentSeconds ?? null,
     })),
   };
   const encoded = Buffer.from(JSON.stringify(body)).toString("base64url");
@@ -90,6 +103,8 @@ export function verifyScanPayload(token: string | undefined, secret: string | un
         movingSeconds: effort.movingSeconds ?? null,
         stravaActivityId: effort.stravaActivityId,
         riddenAt: effort.riddenAt,
+        climbSeconds: effort.climbSeconds,
+        descentSeconds: effort.descentSeconds,
       })),
     };
   } catch {

@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { DIVISION_FILTERS, divisionLabel, type DivisionFilter } from "@/lib/foursoh/divisions";
 import { formatClock, formatDenverDate, formatStageDates } from "@/lib/foursoh/format";
 import { scoreSeries, seriesStandings, type Standing } from "@/lib/foursoh/scoring";
-import { SEGMENT_URL, stageSortIndex } from "@/lib/foursoh/stages";
+import { AWARD_SEGMENTS, SEGMENT_URL, stageSortIndex, stravaSegmentUrl } from "@/lib/foursoh/stages";
 import type { BoardResult, BoardStatus, StageRow } from "@/lib/foursoh/types";
+import { AwardStrip } from "./AwardStrip";
 import { SubmitPanel } from "./SubmitPanel";
 
 export function Board({
@@ -104,6 +105,25 @@ export function Board({
           <li>Riders with 1 or 2 stages stay in progress and are not given a series place.</li>
           <li>You can remove your name and times after verifying with Strava.</li>
         </ul>
+        <p className="mt-3 text-[11px] leading-relaxed text-gray-400">
+          Same-activity rule: main + 2 climbs + 3 descents from the same ride.{" "}
+          <a className="underline decoration-gray-300 underline-offset-2 hover:text-gray-600" href={SEGMENT_URL} target="_blank" rel="noreferrer">
+            Main
+          </a>
+          {AWARD_SEGMENTS.map((segment) => (
+            <span key={segment.id}>
+              {" · "}
+              <a
+                className="underline decoration-gray-300 underline-offset-2 hover:text-gray-600"
+                href={stravaSegmentUrl(segment.id)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {segment.label}
+              </a>
+            </span>
+          ))}
+        </p>
       </details>
 
       {status === "unconfigured" ? (
@@ -202,6 +222,7 @@ export function Board({
           <StageList rows={stageRows} emptySeason={emptySeason} emptyMessage={emptyMessage(status)} />
         )}
       </div>
+      <AwardStrip results={filtered} stages={seasonStages} stageKey={activeStage?.stageKey ?? null} />
       <span className="sr-only">Board refresh {refreshing}</span>
     </main>
   );

@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { getAuthorizeURL } from "../strava";
 import { adminAccessDecision, adminLoginDecision } from "./adminAuth";
 import { effectiveScanWindow, isInstantInStageWindow, stageWindowFromDates } from "./denver";
-import { fastestSegmentEffort, isIgnoredRide } from "./rides";
+import { fastestSegmentEffort, isIgnoredRide, pickFastest, sameActivitySeconds } from "./rides";
 import { UPSERT_STRAVA_RESULT_SQL } from "./sql";
 import { renderFourSohSchemaSql } from "./schema";
-import { scoreSeries, seriesStandings, resultWritePlan, ALL_FOUR_BONUS_SECONDS } from "./scoring";
+import { scoreAwardSeries, scoreSeries, seriesStandings, resultWritePlan, ALL_FOUR_BONUS_SECONDS } from "./scoring";
 import { pickDefaultSeason } from "./seasons";
-import { STAGE_SEEDS } from "./stages";
+import { CLIMB_SEGMENT_IDS, DESCENT_SEGMENT_IDS, STAGE_SEEDS } from "./stages";
 import { signScanPayload, verifyScanPayload } from "./payload";
 import { createLimiter, mapLimit } from "./pool";
 import { scanStravaStages } from "./scan";
@@ -146,9 +146,41 @@ describe("scan payload", () => {
         movingSeconds: 1200,
         stravaActivityId: 99,
         riddenAt: "2026-09-18T15:00:00.000Z",
+        climbSeconds: null,
+        descentSeconds: null,
       },
     ],
   };
+
+  function tamper(token: string, edit: (body: { efforts: Array<Record<string, unknown>> }) => void): string {
+    const dot = token.indexOf(".");
+    const body = JSON.parse(Buffer.from(token.slice(0, dot), "base64url").toString("utf8")) as {
+      efforts: Array<Record<string, unknown>>;
+    };
+    edit(body);
+    return `${Buffer.from(JSON.stringify(body)).toString("base64url")}${token.slice(dot)}`;
+  }
+
+  it("rejects a payload whose climb or descent seconds were changed", () => {
+    const token = signScanPayload(
+      {
+        ...payload,
+        efforts: [{ ...payload.efforts[0], climbSeconds: 900, descentSeconds: 330 }],
+      },
+      SECRET,
+      now
+    );
+    expect(verifyScanPayload(token, SECRET, now)?.efforts[0]).toMatchObject({ climbSeconds: 900, descentSeconds: 330 });
+    expect(tamper(token, (body) => { body.efforts[0].climbSeconds = 1; })).not.toBe(token);
+    expect(verifyScanPayload(tamper(token, (body) => { body.efforts[0].climbSeconds = 1; }), SECRET, now)).toBeNull();
+    expect(verifyScanPayload(tamper(token, (body) => { body.efforts[0].descentSeconds = 1; }), SECRET, now)).toBeNull();
+    expect(verifyScanPayload(tamper(token, (body) => { body.efforts[0].climbSeconds = null; }), SECRET, now)).toBeNull();
+    expect(verifyScanPayload(tamper(token, (body) => { body.efforts[0].descentSeconds = null; }), SECRET, now)).toBeNull();
+    expect(verifyScanPayload(tamper(token, (body) => { delete body.efforts[0].climbSeconds; }), SECRET, now)).toBeNull();
+
+    const missing = signScanPayload(payload, SECRET, now);
+    expect(verifyScanPayload(missing, SECRET, now)?.efforts[0]).toMatchObject({ climbSeconds: null, descentSeconds: null });
+  });
 
   it("rejects a payload whose elapsed time was changed", () => {
     const token = signScanPayload(payload, SECRET, now);
@@ -256,8 +288,73 @@ describe("ride filter", () => {
       7977451,
       55
     );
-    expect(effort).toMatchObject({ activityId: 55, elapsedSeconds: 800 });
+    expect(effort).toMatchObject({ activityId: 55, elapsedSeconds: 800, climbSeconds: null, descentSeconds: null });
     expect(fastestSegmentEffort({ type: "VirtualRide", segment_efforts: [] }, 7977451, 1)).toBeNull();
+  });
+
+  it("sums climb and descent times from the same activity and returns null when a segment is missing", () => {
+    expect(CLIMB_SEGMENT_IDS).toEqual([9589287, 18229887]);
+    expect(DESCENT_SEGMENT_IDS).toEqual([21056071, 19057702, 13590275]);
+    const segment = (id: number, elapsed: number) => ({
+      elapsed_time: elapsed,
+      moving_time: elapsed,
+      start_date: "2026-09-18T18:00:00Z",
+      segment: { id },
+    });
+    const full = {
+      type: "Ride",
+      segment_efforts: [
+        segment(7977451, 800),
+        segment(CLIMB_SEGMENT_IDS[0], 400),
+        segment(CLIMB_SEGMENT_IDS[0], 350),
+        segment(CLIMB_SEGMENT_IDS[1], 500),
+        segment(DESCENT_SEGMENT_IDS[0], 100),
+        segment(DESCENT_SEGMENT_IDS[1], 110),
+        segment(DESCENT_SEGMENT_IDS[2], 120),
+      ],
+    };
+    expect(sameActivitySeconds(full, CLIMB_SEGMENT_IDS)).toBe(850);
+    expect(sameActivitySeconds(full, DESCENT_SEGMENT_IDS)).toBe(330);
+    expect(fastestSegmentEffort(full, 7977451, 55)).toMatchObject({
+      activityId: 55,
+      elapsedSeconds: 800,
+      climbSeconds: 850,
+      descentSeconds: 330,
+    });
+
+    const missingClimb = {
+      type: "Ride",
+      segment_efforts: full.segment_efforts.filter((item) => item.segment.id !== CLIMB_SEGMENT_IDS[1]),
+    };
+    expect(fastestSegmentEffort(missingClimb, 7977451, 55)).toMatchObject({ climbSeconds: null, descentSeconds: 330 });
+
+    const missingDescent = {
+      type: "Ride",
+      segment_efforts: full.segment_efforts.filter((item) => item.segment.id !== DESCENT_SEGMENT_IDS[2]),
+    };
+    expect(fastestSegmentEffort(missingDescent, 7977451, 55)).toMatchObject({ climbSeconds: 850, descentSeconds: null });
+
+    const slower = fastestSegmentEffort(
+      {
+        type: "Ride",
+        segment_efforts: [
+          segment(7977451, 900),
+          segment(CLIMB_SEGMENT_IDS[0], 1000),
+          segment(CLIMB_SEGMENT_IDS[1], 1000),
+          segment(DESCENT_SEGMENT_IDS[0], 10),
+          segment(DESCENT_SEGMENT_IDS[1], 10),
+          segment(DESCENT_SEGMENT_IDS[2], 10),
+        ],
+      },
+      7977451,
+      1
+    );
+    const faster = fastestSegmentEffort(full, 7977451, 2);
+    expect(pickFastest([slower, faster].filter((item) => item !== null))).toMatchObject({
+      activityId: 2,
+      climbSeconds: 850,
+      descentSeconds: 330,
+    });
   });
 });
 
@@ -283,10 +380,72 @@ describe("schema", () => {
     expect(sql).toContain("CREATE TABLE IF NOT EXISTS");
     expect(sql).toContain("ON CONFLICT (season_key, stage_key) DO NOTHING");
     expect(sql).toContain("WHERE strava_athlete_id IS NOT NULL");
+    expect(sql).toContain("ALTER TABLE foursoh_results ADD COLUMN IF NOT EXISTS climb_seconds INT");
+    expect(sql).toContain("ALTER TABLE foursoh_results ADD COLUMN IF NOT EXISTS descent_seconds INT");
     expect(sql.toLowerCase()).not.toContain("access_token");
     expect(sql.toLowerCase()).not.toContain("refresh_token");
     expect(UPSERT_STRAVA_RESULT_SQL).toContain("ON CONFLICT (strava_athlete_id, stage_id) WHERE strava_athlete_id IS NOT NULL");
     expect(UPSERT_STRAVA_RESULT_SQL).toContain("foursoh_results.elapsed_seconds > EXCLUDED.elapsed_seconds");
+    expect(UPSERT_STRAVA_RESULT_SQL).toContain("COALESCE(foursoh_results.climb_seconds, EXCLUDED.climb_seconds)");
+    expect(UPSERT_STRAVA_RESULT_SQL).toContain("COALESCE(foursoh_results.descent_seconds, EXCLUDED.descent_seconds)");
+    expect(UPSERT_STRAVA_RESULT_SQL).toContain("(foursoh_results.climb_seconds IS NULL AND EXCLUDED.climb_seconds IS NOT NULL)");
+    expect(UPSERT_STRAVA_RESULT_SQL).toContain("(foursoh_results.descent_seconds IS NULL AND EXCLUDED.descent_seconds IS NOT NULL)");
+  });
+});
+
+describe("climb and descent season ranking", () => {
+  function row(riderKey: string, division: string, stageKey: string, seconds: number | null, displayName = riderKey) {
+    return { riderKey, displayName, division, stageKey, seconds };
+  }
+
+  it("ranks by the fastest three stages and does not apply the 20-minute bonus", () => {
+    const scored = scoreAwardSeries([
+      row("ada", "womens", "autumn", 100, "Ada"),
+      row("ada", "womens", "winter", 200, "Ada"),
+      row("ada", "womens", "spring", 300, "Ada"),
+      row("ada", "womens", "summer", 1000, "Ada"),
+      row("bea", "mens", "autumn", 250, "Bea"),
+      row("bea", "mens", "winter", 250, "Bea"),
+      row("bea", "mens", "spring", 250, "Bea"),
+      row("gus", "mens", "autumn", 500, "Gus"),
+      row("gus", "mens", "autumn", 400, "Gus"),
+      row("gus", "mens", "winter", 400, "Gus"),
+      row("gus", "mens", "spring", 400, "Gus"),
+      row("cam", "junior", "autumn", 50, "Cam"),
+      row("cam", "junior", "winter", 50, "Cam"),
+      row("eve", "womens", "autumn", 40, "Eve"),
+      row("eve", "womens", "winter", 80, "Eve"),
+      row("dee", "mens", "summer", 10, "Dee"),
+    ]);
+
+    expect(scored.qualified.map((item) => item.riderKey)).toEqual(["ada", "bea", "gus"]);
+    expect(scored.qualified[0]).toMatchObject({
+      stageCount: 4,
+      countedSeconds: 600,
+      bonusSeconds: 0,
+      totalSeconds: 600,
+      allFour: true,
+    });
+    expect(scored.qualified.find((item) => item.riderKey === "gus")).toMatchObject({ countedSeconds: 1200, bonusSeconds: 0 });
+    expect(scored.inProgress.map((item) => item.riderKey)).toEqual(["cam", "eve", "dee"]);
+    expect(scored.inProgress[0]).toMatchObject({ stageCount: 2, totalSeconds: 100, bonusSeconds: 0 });
+    expect(scored.inProgress[1]).toMatchObject({ stageCount: 2, totalSeconds: 120, bonusSeconds: 0 });
+    expect(scored.inProgress[2]).toMatchObject({ stageCount: 1, totalSeconds: 10, bonusSeconds: 0 });
+  });
+
+  it("does not count a stage whose climb or descent time is missing", () => {
+    const scored = scoreAwardSeries([
+      row("ada", "womens", "autumn", 100, "Ada"),
+      row("ada", "womens", "winter", null, "Ada"),
+      row("ada", "womens", "spring", 100, "Ada"),
+      row("ada", "womens", "summer", 100, "Ada"),
+      row("bea", "mens", "autumn", 40, "Bea"),
+      row("bea", "mens", "winter", null, "Bea"),
+    ]);
+    expect(scored.qualified.map((item) => item.riderKey)).toEqual(["ada"]);
+    expect(scored.qualified[0]).toMatchObject({ stageCount: 3, countedSeconds: 300, bonusSeconds: 0, totalSeconds: 300 });
+    expect(scored.inProgress.map((item) => item.riderKey)).toEqual(["bea"]);
+    expect(scored.inProgress[0].stageCount).toBe(1);
   });
 });
 

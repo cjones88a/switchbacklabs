@@ -12,22 +12,51 @@ SET display_name = EXCLUDED.display_name,
 export const UPSERT_STRAVA_RESULT_SQL = `
 INSERT INTO foursoh_results (
   strava_athlete_id, manual_rider_name, manual_division, stage_id,
-  elapsed_seconds, moving_seconds, strava_activity_id, ridden_at, source
+  elapsed_seconds, moving_seconds, strava_activity_id, ridden_at, source,
+  climb_seconds, descent_seconds
 ) VALUES (
   $1, NULL, NULL, $2,
-  $3, $4, $5, $6::timestamptz, 'strava'
+  $3, $4, $5, $6::timestamptz, 'strava',
+  $7, $8
 )
 ON CONFLICT (strava_athlete_id, stage_id) WHERE strava_athlete_id IS NOT NULL
 DO UPDATE SET
-  elapsed_seconds = EXCLUDED.elapsed_seconds,
-  moving_seconds = EXCLUDED.moving_seconds,
-  strava_activity_id = EXCLUDED.strava_activity_id,
-  ridden_at = EXCLUDED.ridden_at,
+  elapsed_seconds = CASE
+    WHEN foursoh_results.elapsed_seconds > EXCLUDED.elapsed_seconds THEN EXCLUDED.elapsed_seconds
+    ELSE foursoh_results.elapsed_seconds
+  END,
+  moving_seconds = CASE
+    WHEN foursoh_results.elapsed_seconds > EXCLUDED.elapsed_seconds THEN EXCLUDED.moving_seconds
+    ELSE foursoh_results.moving_seconds
+  END,
+  strava_activity_id = CASE
+    WHEN foursoh_results.elapsed_seconds > EXCLUDED.elapsed_seconds THEN EXCLUDED.strava_activity_id
+    ELSE foursoh_results.strava_activity_id
+  END,
+  ridden_at = CASE
+    WHEN foursoh_results.elapsed_seconds > EXCLUDED.elapsed_seconds THEN EXCLUDED.ridden_at
+    ELSE foursoh_results.ridden_at
+  END,
+  climb_seconds = CASE
+    WHEN foursoh_results.elapsed_seconds > EXCLUDED.elapsed_seconds THEN EXCLUDED.climb_seconds
+    ELSE COALESCE(foursoh_results.climb_seconds, EXCLUDED.climb_seconds)
+  END,
+  descent_seconds = CASE
+    WHEN foursoh_results.elapsed_seconds > EXCLUDED.elapsed_seconds THEN EXCLUDED.descent_seconds
+    ELSE COALESCE(foursoh_results.descent_seconds, EXCLUDED.descent_seconds)
+  END,
   source = 'strava',
   manual_rider_name = NULL,
   manual_division = NULL,
   updated_at = NOW()
 WHERE foursoh_results.elapsed_seconds > EXCLUDED.elapsed_seconds
+   OR (
+     foursoh_results.elapsed_seconds = EXCLUDED.elapsed_seconds
+     AND (
+       (foursoh_results.climb_seconds IS NULL AND EXCLUDED.climb_seconds IS NOT NULL)
+       OR (foursoh_results.descent_seconds IS NULL AND EXCLUDED.descent_seconds IS NOT NULL)
+     )
+   )
 RETURNING stage_id, elapsed_seconds, strava_activity_id
 `;
 
@@ -46,6 +75,8 @@ SELECT
   res.manual_rider_name,
   res.manual_division,
   res.elapsed_seconds,
+  res.climb_seconds,
+  res.descent_seconds,
   res.strava_activity_id::text AS strava_activity_id,
   res.ridden_at AS ridden_at,
   res.source,
