@@ -68,6 +68,23 @@ export function shiftYmd(ymd: string, days: number): string | null {
   return `${next.y}-${String(next.m).padStart(2, "0")}-${String(next.d).padStart(2, "0")}`;
 }
 
+/**
+ * Public leaderboard form: first initial, a period, then the remaining name.
+ * "Colt Jones" → "C. Jones". A single word is left as-is. Does not rewrite stored names.
+ */
+export function formatPublicRiderName(name: string): string {
+  const cleaned = name.replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  const parts = cleaned.split(" ");
+  if (parts.length < 2) return cleaned;
+  const [first, ...rest] = parts;
+  const remainder = rest.join(" ");
+  if (/^[A-Za-z]\.?$/.test(first)) return `${first[0].toUpperCase()}. ${remainder}`;
+  const initial = first[0];
+  if (!initial || !/[A-Za-z\u00C0-\u024F]/.test(initial)) return cleaned;
+  return `${initial.toUpperCase()}. ${remainder}`;
+}
+
 export function cleanDisplayName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim();
