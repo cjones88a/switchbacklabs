@@ -1,6 +1,27 @@
 export const DEFAULT_SEGMENT_ID = 7977451;
 
-export const SEGMENT_URL = "https://www.strava.com/segments/7977451";
+export function stravaSegmentUrl(segmentId: number): string {
+  return `https://www.strava.com/segments/${segmentId}`;
+}
+
+export const SEGMENT_URL = stravaSegmentUrl(DEFAULT_SEGMENT_ID);
+
+/** Climb and descent segments must come from the same activity as the main effort. */
+export const AWARD_SEGMENTS = [
+  { kind: "climb", label: "Climb 1", id: 9589287 },
+  { kind: "climb", label: "Climb 2", id: 18229887 },
+  { kind: "descent", label: "Descent 1", id: 21056071 },
+  { kind: "descent", label: "Descent 2", id: 19057702 },
+  { kind: "descent", label: "Descent 3", id: 13590275 },
+] as const;
+
+export const CLIMB_SEGMENT_IDS: readonly number[] = AWARD_SEGMENTS.filter((segment) => segment.kind === "climb").map(
+  (segment) => segment.id
+);
+
+export const DESCENT_SEGMENT_IDS: readonly number[] = AWARD_SEGMENTS.filter((segment) => segment.kind === "descent").map(
+  (segment) => segment.id
+);
 
 export const SEASON_KEYS = ["2026-2027", "2025-2026", "2024-2025"] as const;
 

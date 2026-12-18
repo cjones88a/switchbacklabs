@@ -20,6 +20,8 @@ export type BoardResult = {
   stageKey: string;
   stageId: number;
   elapsedSeconds: number;
+  climbSeconds: number | null;
+  descentSeconds: number | null;
   riddenAt: string;
   stravaActivityId: number | null;
   source: "strava" | "manual";
@@ -43,6 +45,8 @@ export type ScanEffortView = {
   endDate: string;
   elapsedSeconds: number;
   movingSeconds: number | null;
+  climbSeconds: number | null;
+  descentSeconds: number | null;
   stravaActivityId: number;
   riddenAt: string;
 };

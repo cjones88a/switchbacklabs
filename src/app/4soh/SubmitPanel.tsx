@@ -279,6 +279,19 @@ export function SubmitPanel({
   );
 }
 
+function awardCaption(effort: ScanEffortView): string | null {
+  const parts: string[] = [];
+  if (effort.climbSeconds != null) parts.push(`Climb ${formatClock(effort.climbSeconds)}`);
+  if (effort.descentSeconds != null) parts.push(`Descent ${formatClock(effort.descentSeconds)}`);
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+function AwardCaption({ effort }: { effort: ScanEffortView }) {
+  const caption = awardCaption(effort);
+  if (!caption) return null;
+  return <p className="mt-0.5 text-[11px] leading-tight text-gray-400">{caption}</p>;
+}
+
 function EffortRow({ effort, checked, onToggle }: { effort: ScanEffortView; checked: boolean; onToggle: () => void }) {
   return (
     <li className="flex items-start gap-3 px-3 py-3">
@@ -288,6 +301,7 @@ function EffortRow({ effort, checked, onToggle }: { effort: ScanEffortView; chec
           {effort.label} {effort.seasonKey}
         </p>
         <p className="text-xs text-gray-500">{formatStageDates(effort.startDate, effort.endDate)}</p>
+        <AwardCaption effort={effort} />
       </div>
       <p className="font-medium tabular-nums text-gray-900">{formatClock(effort.elapsedSeconds)}</p>
     </li>

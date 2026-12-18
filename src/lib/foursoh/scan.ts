@@ -146,6 +146,8 @@ export async function scanStravaStages(input: {
       endDate: stage.endDate,
       elapsedSeconds: fastest.elapsedSeconds,
       movingSeconds: fastest.movingSeconds,
+      climbSeconds: fastest.climbSeconds,
+      descentSeconds: fastest.descentSeconds,
       stravaActivityId: fastest.activityId,
       riddenAt: fastest.riddenAt,
     });
@@ -164,6 +166,8 @@ export async function scanStravaStages(input: {
             movingSeconds: effort.movingSeconds,
             stravaActivityId: effort.stravaActivityId,
             riddenAt: effort.riddenAt,
+            climbSeconds: effort.climbSeconds,
+            descentSeconds: effort.descentSeconds,
           })),
         },
         input.secret,

@@ -1,8 +1,14 @@
+import { CLIMB_SEGMENT_IDS, DESCENT_SEGMENT_IDS } from "./stages";
+
 export type EffortCandidate = {
   activityId: number;
   elapsedSeconds: number;
   movingSeconds: number | null;
   riddenAt: string;
+  /** Sum of both climb segments on this activity, or null if either is missing. */
+  climbSeconds: number | null;
+  /** Sum of all three descent segments on this activity, or null if any is missing. */
+  descentSeconds: number | null;
 };
 
 const IGNORED_SPORTS = new Set([
@@ -49,19 +55,53 @@ function asNullableInt(value: unknown): number | null {
   return asPositiveInt(value);
 }
 
+function segmentIdOf(effort: Record<string, unknown>): number | null {
+  const segment = effort.segment;
+  const segmentRecord = segment && typeof segment === "object" ? (segment as Record<string, unknown>) : null;
+  return asPositiveInt(segmentRecord?.id);
+}
+
+/**
+ * Sum the fastest elapsed_time for each segment id on this activity.
+ * Returns null when any requested segment is missing. Does not call Strava.
+ */
+export function sameActivitySeconds(body: unknown, segmentIds: readonly number[]): number | null {
+  if (!body || typeof body !== "object" || segmentIds.length === 0) return null;
+  const record = body as Record<string, unknown>;
+  const efforts = Array.isArray(record.segment_efforts) ? record.segment_efforts : [];
+  const best = new Map<number, number>();
+  for (const effort of efforts) {
+    if (!effort || typeof effort !== "object") continue;
+    const row = effort as Record<string, unknown>;
+    const id = segmentIdOf(row);
+    if (id == null || !segmentIds.includes(id)) continue;
+    const elapsed = asPositiveInt(row.elapsed_time);
+    if (elapsed == null) continue;
+    const previous = best.get(id);
+    if (previous == null || elapsed < previous) best.set(id, elapsed);
+  }
+  let sum = 0;
+  for (const id of segmentIds) {
+    const elapsed = best.get(id);
+    if (elapsed == null) return null;
+    sum += elapsed;
+  }
+  return sum;
+}
+
 /** Fastest effort on one activity whose segment id matches. Ignores private, e-bike, and virtual rides. */
 export function fastestSegmentEffort(body: unknown, segmentId: number, activityId: number): EffortCandidate | null {
   if (!body || typeof body !== "object") return null;
   const record = body as Record<string, unknown>;
   if (isIgnoredRide(record)) return null;
   const efforts = Array.isArray(record.segment_efforts) ? record.segment_efforts : [];
+  const climbSeconds = sameActivitySeconds(record, CLIMB_SEGMENT_IDS);
+  const descentSeconds = sameActivitySeconds(record, DESCENT_SEGMENT_IDS);
   const candidates: EffortCandidate[] = [];
   for (const effort of efforts) {
     if (!effort || typeof effort !== "object") continue;
     const row = effort as Record<string, unknown>;
-    const segment = row.segment;
-    const segmentRecord = segment && typeof segment === "object" ? (segment as Record<string, unknown>) : null;
-    if (asPositiveInt(segmentRecord?.id) !== segmentId) continue;
+    if (segmentIdOf(row) !== segmentId) continue;
     const elapsed = asPositiveInt(row.elapsed_time);
     if (elapsed == null) continue;
     const riddenAt = typeof row.start_date === "string" ? row.start_date : "";
@@ -71,6 +111,8 @@ export function fastestSegmentEffort(body: unknown, segmentId: number, activityI
       elapsedSeconds: elapsed,
       movingSeconds: asNullableInt(row.moving_time),
       riddenAt,
+      climbSeconds,
+      descentSeconds,
     });
   }
   return pickFastest(candidates);

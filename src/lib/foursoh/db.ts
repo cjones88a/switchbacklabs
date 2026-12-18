@@ -77,6 +77,12 @@ function asInt(value: unknown): number | null {
   return null;
 }
 
+function asAwardSeconds(value: unknown): number | null {
+  const parsed = asInt(value);
+  if (parsed == null || parsed <= 0) return null;
+  return parsed;
+}
+
 function asText(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim();
@@ -138,6 +144,8 @@ export async function readBoard(sql: Sql): Promise<{ stages: StageRow[]; results
     if (!source || elapsed == null || elapsed <= 0 || !riddenAt) continue;
     const stage = stageMap.get(id);
     if (!stage) continue;
+    const climbSeconds = asAwardSeconds(row.climb_seconds);
+    const descentSeconds = asAwardSeconds(row.descent_seconds);
     if (source === "strava") {
       const athleteId = asInt(row.strava_athlete_id);
       const name = asText(row.display_name);
@@ -151,6 +159,8 @@ export async function readBoard(sql: Sql): Promise<{ stages: StageRow[]; results
         stageKey: stage.stageKey,
         stageId: id,
         elapsedSeconds: elapsed,
+        climbSeconds,
+        descentSeconds,
         riddenAt,
         stravaActivityId: asInt(row.strava_activity_id),
         source,
@@ -168,6 +178,8 @@ export async function readBoard(sql: Sql): Promise<{ stages: StageRow[]; results
       stageKey: stage.stageKey,
       stageId: id,
       elapsedSeconds: elapsed,
+      climbSeconds,
+      descentSeconds,
       riddenAt,
       stravaActivityId: asInt(row.strava_activity_id),
       source,
@@ -219,6 +231,8 @@ export async function publishStravaResults(
         effort.movingSeconds,
         effort.stravaActivityId,
         effort.riddenAt,
+        effort.climbSeconds,
+        effort.descentSeconds,
       ])
     );
     if (returned.length === 0) keptFaster += 1;

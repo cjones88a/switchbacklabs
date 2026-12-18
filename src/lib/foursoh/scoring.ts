@@ -39,19 +39,74 @@ function positiveInt(value: number): boolean {
   return Number.isInteger(value) && value > 0;
 }
 
+type TimedRow = {
+  riderKey: string;
+  displayName: string;
+  division: string;
+  stageKey: string;
+  seconds: number;
+};
+
+export type AwardInput = {
+  riderKey: string;
+  displayName: string;
+  division: string;
+  stageKey: string;
+  /** Null when that stage is missing a same-activity climb or descent time. */
+  seconds: number | null;
+};
+
 /**
  * Overall series: 3 or more stages rank by the sum of the fastest 3.
  * Completing 4 or more subtracts 20 minutes (1200s) from that sum.
  * Riders with 1–2 stages stay in progress and are not given a series place.
  */
 export function scoreSeries(rows: ScoreInput[]): SeriesScore {
+  return scoreTimed(
+    rows.map((row) => ({
+      riderKey: row.riderKey,
+      displayName: row.displayName,
+      division: row.division,
+      stageKey: row.stageKey,
+      seconds: row.elapsedSeconds,
+    })),
+    true
+  );
+}
+
+/**
+ * Climbing and descending awards for a season.
+ * Riders with 3 or more timed stages rank by the sum of the fastest 3.
+ * There is no 20-minute bonus.
+ * Riders with 1–2 stages are listed below, by stage count then time.
+ */
+export function scoreAwardSeries(rows: AwardInput[]): SeriesScore {
+  return scoreTimed(
+    rows.flatMap((row) =>
+      row.seconds == null
+        ? []
+        : [
+            {
+              riderKey: row.riderKey,
+              displayName: row.displayName,
+              division: row.division,
+              stageKey: row.stageKey,
+              seconds: row.seconds,
+            },
+          ]
+    ),
+    false
+  );
+}
+
+function scoreTimed(rows: TimedRow[], applyAllFourBonus: boolean): SeriesScore {
   const riders = new Map<
     string,
     { displayName: string; division: string; times: Map<string, number> }
   >();
 
   for (const row of rows) {
-    if (!row.riderKey || !positiveInt(row.elapsedSeconds)) continue;
+    if (!row.riderKey || !positiveInt(row.seconds)) continue;
     let rider = riders.get(row.riderKey);
     if (!rider) {
       rider = { displayName: row.displayName, division: row.division, times: new Map() };
@@ -60,8 +115,8 @@ export function scoreSeries(rows: ScoreInput[]): SeriesScore {
     rider.displayName = row.displayName;
     rider.division = row.division;
     const previous = rider.times.get(row.stageKey);
-    if (previous == null || row.elapsedSeconds < previous) {
-      rider.times.set(row.stageKey, row.elapsedSeconds);
+    if (previous == null || row.seconds < previous) {
+      rider.times.set(row.stageKey, row.seconds);
     }
   }
 
@@ -80,7 +135,7 @@ export function scoreSeries(rows: ScoreInput[]): SeriesScore {
     const countedSeconds = qualifiedRider
       ? fastest.slice(0, SERIES_STAGES_REQUIRED).reduce((sum, stage) => sum + stage.elapsedSeconds, 0)
       : fastest.reduce((sum, stage) => sum + stage.elapsedSeconds, 0);
-    const bonusSeconds = qualifiedRider && allFour ? ALL_FOUR_BONUS_SECONDS : 0;
+    const bonusSeconds = applyAllFourBonus && qualifiedRider && allFour ? ALL_FOUR_BONUS_SECONDS : 0;
     const standing: Standing = {
       riderKey,
       displayName: rider.displayName,
