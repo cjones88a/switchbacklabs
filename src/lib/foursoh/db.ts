@@ -241,6 +241,23 @@ export async function publishStravaResults(
   return { published, keptFaster };
 }
 
+export type StoredRider = {
+  displayName: string | null;
+  division: Division | null;
+};
+
+export async function readRiderByAthlete(sql: Sql, athleteId: number): Promise<StoredRider | null> {
+  if (!Number.isSafeInteger(athleteId) || athleteId <= 0) return null;
+  const rows = rowsOf(
+    await sql.query(`SELECT display_name, division FROM foursoh_riders WHERE strava_athlete_id = $1`, [athleteId])
+  );
+  if (rows.length === 0) return null;
+  return {
+    displayName: asText(rows[0].display_name),
+    division: isDivision(rows[0].division) ? rows[0].division : null,
+  };
+}
+
 export async function deleteRider(sql: Sql, athleteId: number): Promise<boolean> {
   await ensureFourSohSchema(sql);
   const rows = rowsOf(

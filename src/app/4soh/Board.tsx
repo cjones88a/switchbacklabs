@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { DIVISION_FILTERS, divisionLabel, type DivisionFilter } from "@/lib/foursoh/divisions";
 import { formatClock, formatDenverDate, formatStageDates } from "@/lib/foursoh/format";
-import { scoreSeries, type Standing } from "@/lib/foursoh/scoring";
+import { scoreSeries, seriesStandings, type Standing } from "@/lib/foursoh/scoring";
 import { AWARD_SEGMENTS, SEGMENT_URL, stageSortIndex, stravaSegmentUrl } from "@/lib/foursoh/stages";
 import type { BoardResult, BoardStatus, StageRow } from "@/lib/foursoh/types";
 import { AwardStrip } from "./AwardStrip";
@@ -96,7 +96,7 @@ export function Board({
         </a>
       </div>
 
-      <details className="mt-6 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm leading-relaxed text-gray-700" open>
+      <details className="mt-6 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm leading-relaxed text-gray-700" open={!flow}>
         <summary className="cursor-pointer font-medium text-gray-900">Rules</summary>
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li>Each stage is the Friday–Monday closest to that solstice or equinox, America/Denver, from 00:00:00 through 23:59:59.</li>
@@ -212,8 +212,7 @@ export function Board({
       <div className="mt-6">
         {tab === "overall" ? (
           <Overall
-            seriesQualified={series.qualified}
-            seriesProgress={series.inProgress}
+            standings={seriesStandings(series)}
             stages={seasonStages}
             emptySeason={emptySeason}
             filteredOut={filtered.length === 0 && !emptySeason}
@@ -248,78 +247,165 @@ function emptyMessage(status: BoardStatus): string {
   return "No riders have opted in for this season yet.";
 }
 
+const STAGE_ABBREV: Record<string, string> = {
+  autumn: "Aut",
+  winter: "Win",
+  spring: "Spr",
+  summer: "Sum",
+};
+
+function isWomens(division: string): boolean {
+  return division === "womens";
+}
+
+function rowTone(division: string): string {
+  return isWomens(division) ? "bg-rose-50 hover:bg-rose-100" : "bg-slate-50 hover:bg-slate-100";
+}
+
+function accentTone(division: string): string {
+  return isWomens(division) ? "border-l-rose-400" : "border-l-slate-300";
+}
+
+function pillTone(division: string): string {
+  return isWomens(division) ? "bg-rose-200 text-rose-950" : "bg-slate-200 text-slate-800";
+}
+
 function Overall({
-  seriesQualified,
-  seriesProgress,
+  standings,
   stages,
   emptySeason,
   filteredOut,
   emptyMessage,
 }: {
-  seriesQualified: Standing[];
-  seriesProgress: Standing[];
+  standings: Standing[];
   stages: StageRow[];
   emptySeason: boolean;
   filteredOut: boolean;
   emptyMessage: string;
 }) {
   if (emptySeason) return <Empty>{emptyMessage}</Empty>;
-  if (filteredOut) return <Empty>No riders match that filter.</Empty>;
+  if (filteredOut || standings.length === 0) return <Empty>{filteredOut ? "No riders match that filter." : emptyMessage}</Empty>;
+  let place = 0;
+  const rows = standings.map((standing) => ({
+    standing,
+    place: standing.qualified ? ++place : null,
+  }));
   return (
-    <div className="space-y-8">
-      <section>
-        <h2 className="text-sm font-medium uppercase tracking-[0.14em] text-gray-500">Series finishers</h2>
-        {seriesQualified.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">Nobody in this view has finished 3 stages yet.</p>
-        ) : (
-          <ol className="mt-3 divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
-            {seriesQualified.map((standing, index) => (
-              <StandingRow key={standing.riderKey} place={index + 1} standing={standing} stages={stages} />
+    <div className="overflow-hidden rounded-2xl border border-gray-200">
+      <p className="border-b border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600">🐴 3+ stages qualified</p>
+      <div className="overflow-x-auto">
+        <table className="hidden w-full min-w-[640px] border-collapse text-sm sm:table">
+          <caption className="sr-only">Overall series</caption>
+          <thead>
+            <tr className="bg-white text-left text-[11px] font-medium uppercase tracking-[0.12em] text-gray-500">
+              <th className="w-10 px-3 py-1.5 font-medium">#</th>
+              <th className="px-2 py-1.5 font-medium">Rider</th>
+              <th className="px-2 py-1.5 font-medium">Division</th>
+              <th className="px-2 py-1.5 font-medium">Stages</th>
+              <th className="px-3 py-1.5 text-right font-medium">Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <OverallTableRow key={row.standing.riderKey} place={row.place} standing={row.standing} stages={stages} />
             ))}
-          </ol>
-        )}
-      </section>
-      <section>
-        <h2 className="text-sm font-medium uppercase tracking-[0.14em] text-gray-500">In Progress (1-2 of 3 stages)</h2>
-        {seriesProgress.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">No riders are in progress in this view.</p>
-        ) : (
-          <ol className="mt-3 divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
-            {seriesProgress.map((standing) => (
-              <StandingRow key={standing.riderKey} place={null} standing={standing} stages={stages} />
-            ))}
-          </ol>
-        )}
-      </section>
+          </tbody>
+        </table>
+        <ol className="sm:hidden">
+          {rows.map((row) => (
+            <OverallMobileRow key={row.standing.riderKey} place={row.place} standing={row.standing} stages={stages} />
+          ))}
+        </ol>
+      </div>
     </div>
   );
 }
 
-function StandingRow({ place, standing, stages }: { place: number | null; standing: Standing; stages: StageRow[] }) {
-  const labels = new Map(stages.map((stage) => [stage.stageKey, stage.label]));
+function OverallTableRow({ place, standing, stages }: { place: number | null; standing: Standing; stages: StageRow[] }) {
   return (
-    <li className="grid grid-cols-[auto_1fr_auto] gap-3 px-4 py-4">
-      <span className="w-6 pt-0.5 text-sm tabular-nums text-gray-400">{place ?? "–"}</span>
-      <div className="min-w-0">
-        <p className="truncate font-medium text-gray-900">{standing.displayName}</p>
-        <p className="mt-0.5 text-xs text-gray-500">
-          {divisionLabel(standing.division)} · {standing.stageCount} of 4
-        </p>
-        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-gray-600">
-          {standing.times.map((stage) => (
-            <span key={stage.stageKey}>
-              {labels.get(stage.stageKey) ?? stage.stageKey} {formatClock(stage.elapsedSeconds)}
-            </span>
-          ))}
-        </p>
+    <tr className={`border-t border-gray-200 ${rowTone(standing.division)}`}>
+      <td className={`border-l-4 px-3 py-1.5 tabular-nums text-gray-400 ${accentTone(standing.division)}`}>{place ?? "–"}</td>
+      <td className="px-2 py-1.5">
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <span className="truncate font-medium text-gray-900">{standing.displayName}</span>
+          <QualifiedMark standing={standing} />
+        </span>
+      </td>
+      <td className="px-2 py-1.5">
+        <DivisionPill division={standing.division} />
+      </td>
+      <td className="whitespace-nowrap px-2 py-1.5 text-xs tabular-nums text-gray-600">
+        <StageTimes standing={standing} stages={stages} />
+      </td>
+      <td className="whitespace-nowrap px-3 py-1.5 text-right">
+        <TimeCell standing={standing} />
+      </td>
+    </tr>
+  );
+}
+
+function OverallMobileRow({ place, standing, stages }: { place: number | null; standing: Standing; stages: StageRow[] }) {
+  return (
+    <li className={`border-t border-l-4 border-t-gray-200 px-3 py-2 first:border-t-0 ${rowTone(standing.division)} ${accentTone(standing.division)}`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="w-5 shrink-0 text-xs tabular-nums text-gray-400">{place ?? "–"}</span>
+          <span className="truncate text-sm font-medium text-gray-900">{standing.displayName}</span>
+          <QualifiedMark standing={standing} />
+        </div>
+        <TimeCell standing={standing} />
       </div>
-      <div className="text-right">
-        <p className="font-medium tabular-nums text-gray-900">{formatClock(standing.totalSeconds)}</p>
-        {standing.allFour ? (
-          <p className="mt-1 inline-flex rounded-full bg-gray-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white">All 4 · −20:00</p>
-        ) : null}
+      <div className="mt-1 space-y-1 pl-7">
+        <DivisionPill division={standing.division} />
+        <p className="text-xs leading-snug tabular-nums text-gray-600">
+          <StageTimes standing={standing} stages={stages} />
+        </p>
       </div>
     </li>
+  );
+}
+
+function QualifiedMark({ standing }: { standing: Standing }) {
+  if (!standing.qualified) return null;
+  return (
+    <span role="img" aria-label="3 or more stages qualified" title="3 or more stages qualified" className="shrink-0 text-sm leading-none">
+      🐴
+    </span>
+  );
+}
+
+function DivisionPill({ division }: { division: string }) {
+  return <span className={`inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none ${pillTone(division)}`}>{divisionLabel(division)}</span>;
+}
+
+function StageTimes({ standing, stages }: { standing: Standing; stages: StageRow[] }) {
+  const labels = new Map(stages.map((stage) => [stage.stageKey, stage.label]));
+  return (
+    <>
+      {standing.times.map((stage, index) => {
+        const full = labels.get(stage.stageKey) ?? stage.stageKey;
+        const short = STAGE_ABBREV[stage.stageKey] ?? full.slice(0, 3);
+        return (
+          <span key={stage.stageKey} title={`${full} ${formatClock(stage.elapsedSeconds)}`}>
+            {index > 0 ? " · " : ""}
+            {short} {formatClock(stage.elapsedSeconds)}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+function TimeCell({ standing }: { standing: Standing }) {
+  return (
+    <span className="inline-flex items-center justify-end gap-1.5">
+      {standing.allFour ? (
+        <span title="20 minutes subtracted for finishing all four stages" className="rounded bg-gray-900 px-1 py-px text-[10px] font-medium tracking-wide text-white">
+          -20m
+        </span>
+      ) : null}
+      <span className="text-sm font-medium tabular-nums text-gray-900">{formatClock(standing.totalSeconds)}</span>
+    </span>
   );
 }
 
@@ -327,29 +413,28 @@ function StageList({ rows, emptySeason, emptyMessage }: { rows: BoardResult[]; e
   if (emptySeason) return <Empty>{emptyMessage}</Empty>;
   if (rows.length === 0) return <Empty>No efforts for this stage in the current filter.</Empty>;
   return (
-    <ol className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
+    <ol className="overflow-hidden rounded-2xl border border-gray-200">
       {rows.map((row, index) => (
-        <li key={row.riderKey} className="grid grid-cols-[auto_1fr_auto] gap-3 px-4 py-4">
-          <span className="w-6 text-sm tabular-nums text-gray-400">{index + 1}</span>
-          <div>
-            <p className="font-medium text-gray-900">{row.displayName}</p>
-            <p className="text-xs text-gray-500">
-              {divisionLabel(row.division)}
-              {row.riddenAt ? ` · ${formatDenverDate(row.riddenAt)}` : ""}
-              {row.source === "manual" ? " · manual" : ""}
-            </p>
+        <li key={row.riderKey} className={`flex items-center gap-2 border-t border-l-4 border-t-gray-200 px-3 py-1.5 first:border-t-0 ${rowTone(row.division)} ${accentTone(row.division)}`}>
+          <span className="w-5 shrink-0 text-xs tabular-nums text-gray-400">{index + 1}</span>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             {row.stravaActivityId ? (
               <a
                 href={`https://www.strava.com/activities/${row.stravaActivityId}`}
-                className="mt-1 inline-block text-xs text-gray-700 underline underline-offset-2"
+                className="truncate text-sm font-medium text-gray-900 hover:underline"
                 target="_blank"
                 rel="noreferrer"
               >
-                View on Strava
+                {row.displayName}
               </a>
-            ) : null}
+            ) : (
+              <span className="truncate text-sm font-medium text-gray-900">{row.displayName}</span>
+            )}
+            <DivisionPill division={row.division} />
+            {row.source === "manual" ? <span className="shrink-0 text-[10px] uppercase tracking-wide text-gray-500">manual</span> : null}
+            <span className="hidden truncate text-xs text-gray-500 sm:inline">{row.riddenAt ? formatDenverDate(row.riddenAt) : ""}</span>
           </div>
-          <p className="font-medium tabular-nums text-gray-900">{formatClock(row.elapsedSeconds)}</p>
+          <span className="shrink-0 text-sm font-medium tabular-nums text-gray-900">{formatClock(row.elapsedSeconds)}</span>
         </li>
       ))}
     </ol>

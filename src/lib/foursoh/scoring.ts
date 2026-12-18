@@ -166,6 +166,11 @@ function scoreTimed(rows: TimedRow[], applyAllFourBonus: boolean): SeriesScore {
   return { qualified, inProgress };
 }
 
+/** Qualified riders first (fastest series time), then 2-stage riders, then 1-stage riders. */
+export function seriesStandings(scored: SeriesScore): Standing[] {
+  return [...scored.qualified, ...scored.inProgress];
+}
+
 /** Re-submitting a stage keeps the faster elapsed time. */
 export function resultWritePlan(existingSeconds: number | null, incomingSeconds: number): "insert" | "replace" | "keep" {
   if (existingSeconds == null) return "insert";

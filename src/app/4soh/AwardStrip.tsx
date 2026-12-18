@@ -7,8 +7,9 @@ import { scoreAwardSeries, type SeriesScore, type Standing } from "@/lib/foursoh
 import { stageSortIndex } from "@/lib/foursoh/stages";
 import type { BoardResult, StageRow } from "@/lib/foursoh/types";
 
-/** Quiet wash for Women's chips and rows. The main standings stay untinted. */
-const WOMENS_TINT = "bg-rose-50/80";
+/** Same rose wash the main standings use for Women's rows. */
+const WOMENS_TINT = "bg-rose-50";
+const WOMENS_ACCENT = "border-l-4 border-l-rose-400";
 
 type AwardField = "climbSeconds" | "descentSeconds";
 type AwardTab = "climb" | "descent";
@@ -164,7 +165,7 @@ function LeaderChip({ leader }: { leader: ChipLeader }) {
   return (
     <span
       className={`inline-flex max-w-full items-baseline gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-5 text-gray-600 ${
-        womens ? `border-rose-200/70 ${WOMENS_TINT}` : "border-gray-200 bg-white"
+        womens ? `border-rose-200 ${WOMENS_TINT}` : "border-slate-200 bg-white"
       }`}
     >
       <span className="text-gray-400">{womens ? "Women's" : "Men's"}</span>
@@ -223,7 +224,7 @@ function SeriesAwardRow({ place, standing, labels }: { place: number | null; sta
     (a, b) => stageSortIndex(a.stageKey) - stageSortIndex(b.stageKey) || a.stageKey.localeCompare(b.stageKey)
   );
   return (
-    <li className={`grid grid-cols-[auto_1fr_auto] gap-3 px-3 py-2 ${standing.division === "womens" ? WOMENS_TINT : ""}`}>
+    <li className={`grid grid-cols-[auto_1fr_auto] gap-3 px-3 py-2 ${standing.division === "womens" ? `${WOMENS_TINT} ${WOMENS_ACCENT}` : ""}`}>
       <span className="w-4 pt-0.5 text-[11px] tabular-nums text-gray-400">{place ?? "–"}</span>
       <div className="min-w-0">
         <p className="truncate text-xs font-medium text-gray-700">{standing.displayName}</p>
@@ -248,7 +249,7 @@ function StageAwardList({ rows, field }: { rows: BoardResult[]; field: AwardFiel
   return (
     <ol className="divide-y divide-gray-100 rounded-xl border border-gray-200/80 bg-white/80">
       {rows.map((row, index) => (
-        <li key={row.riderKey} className={`grid grid-cols-[auto_1fr_auto] gap-3 px-3 py-2 ${row.division === "womens" ? WOMENS_TINT : ""}`}>
+        <li key={row.riderKey} className={`grid grid-cols-[auto_1fr_auto] gap-3 px-3 py-2 ${row.division === "womens" ? `${WOMENS_TINT} ${WOMENS_ACCENT}` : ""}`}>
           <span className="w-4 text-[11px] tabular-nums text-gray-400">{index + 1}</span>
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-gray-700">{row.displayName}</p>
