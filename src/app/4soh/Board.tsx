@@ -1,18 +1,17 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { DIVISION_FILTERS, divisionLabel, type DivisionFilter } from "@/lib/foursoh/divisions";
 import { formatClock, formatDenverDate, formatPublicRiderName, formatStageDates } from "@/lib/foursoh/format";
 import { formatGap, gapBehindSeriesLeader, gapBehindStageLeader } from "@/lib/foursoh/gaps";
-import { divisionLeaderKeys, divisionLeaderLabel, seriesRankNumeral } from "@/lib/foursoh/leaders";
+import { assignLeaderJerseys, divisionLeaderLabel, seriesRankNumeral, type BoardView, type LeaderJersey } from "@/lib/foursoh/leaders";
 import { scoreAwardSeries, scoreSeries, seriesStandings, type Standing } from "@/lib/foursoh/scoring";
 import { AWARD_SEGMENTS, SEGMENT_URL, stageSortIndex, stravaSegmentUrl } from "@/lib/foursoh/stages";
 import type { BoardResult, BoardStatus, StageRow } from "@/lib/foursoh/types";
 import { SubmitPanel } from "./SubmitPanel";
 import { ThemeToggle } from "./ThemeToggle";
 
-type BoardView = "overall" | "climb" | "descent";
 type TimeField = "elapsedSeconds" | "climbSeconds" | "descentSeconds";
 
 const VIEWS: { id: BoardView; label: string }[] = [
@@ -91,7 +90,6 @@ export function Board({
   }, [results, seasonKey, division, query]);
 
   const field: TimeField = boardView === "climb" ? "climbSeconds" : boardView === "descent" ? "descentSeconds" : "elapsedSeconds";
-  const jerseys = boardView === "overall";
 
   const standings = useMemo(() => {
     if (boardView === "overall") {
@@ -265,7 +263,7 @@ export function Board({
           <SeriesList
             standings={standings}
             stages={seasonStages}
-            jerseys={jerseys}
+            view={boardView}
             showBonus={boardView === "overall"}
             emptySeason={emptySeason}
             filteredOut={filteredOut}
@@ -276,7 +274,7 @@ export function Board({
           <StageList
             rows={stageRows}
             field={field}
-            jerseys={jerseys}
+            view={boardView}
             emptySeason={emptySeason}
             filteredOut={filteredOut}
             emptyMessage={emptyMessage(status)}
@@ -376,23 +374,71 @@ function isWomens(division: string): boolean {
 }
 
 /** Rose row with a warm gold wash on the left so a Women's leader reads as both. */
-const WOMENS_LEADER_ROW = [
+const WOMENS_YELLOW_LEADER_ROW = [
   "bg-[linear-gradient(90deg,rgba(251,191,36,0.38),rgb(255,241,242)_32%)]",
   "hover:bg-[linear-gradient(90deg,rgba(251,191,36,0.5),rgb(255,228,230)_32%)]",
   "soh-dark:bg-[linear-gradient(90deg,rgba(251,191,36,0.28),rgba(244,63,94,0.20)_36%,rgba(244,63,94,0.10))]",
   "soh-dark:hover:bg-[linear-gradient(90deg,rgba(251,191,36,0.36),rgba(244,63,94,0.26)_36%,rgba(244,63,94,0.14))]",
 ].join(" ");
 
-function rowTone(division: string, leader: boolean): string {
-  if (isWomens(division) && leader) return WOMENS_LEADER_ROW;
+/** Rose row with a white wash on the left so a Women's climbing leader reads as both. */
+const WOMENS_POLKA_LEADER_ROW = [
+  "bg-[linear-gradient(90deg,rgba(255,255,255,0.96),rgb(255,241,242)_34%)]",
+  "hover:bg-[linear-gradient(90deg,#fff,rgb(255,228,230)_34%)]",
+  "soh-dark:bg-[linear-gradient(90deg,rgba(255,255,255,0.16),rgba(244,63,94,0.20)_36%,rgba(244,63,94,0.10))]",
+  "soh-dark:hover:bg-[linear-gradient(90deg,rgba(255,255,255,0.22),rgba(244,63,94,0.26)_36%,rgba(244,63,94,0.14))]",
+].join(" ");
+
+/** Rose row with a crimson wash on the left so a Women's descending leader reads as both. */
+const WOMENS_RED_LEADER_ROW = [
+  "bg-[linear-gradient(90deg,rgba(220,38,38,0.34),rgb(255,241,242)_34%)]",
+  "hover:bg-[linear-gradient(90deg,rgba(220,38,38,0.46),rgb(255,228,230)_34%)]",
+  "soh-dark:bg-[linear-gradient(90deg,rgba(248,113,113,0.42),rgba(244,63,94,0.20)_36%,rgba(244,63,94,0.10))]",
+  "soh-dark:hover:bg-[linear-gradient(90deg,rgba(248,113,113,0.52),rgba(244,63,94,0.26)_36%,rgba(244,63,94,0.14))]",
+].join(" ");
+
+const YELLOW_LEADER_ROW = "bg-amber-50 hover:bg-amber-100/80 soh-dark:bg-amber-300/10 soh-dark:hover:bg-amber-300/15";
+const POLKA_LEADER_ROW = "bg-white hover:bg-rose-50/80 soh-dark:bg-slate-800 soh-dark:hover:bg-slate-700";
+const RED_LEADER_ROW = "bg-red-100 hover:bg-red-200/80 soh-dark:bg-red-500/20 soh-dark:hover:bg-red-500/30";
+
+function rowTone(division: string, jersey: LeaderJersey | null): string {
+  if (jersey === "yellow" && isWomens(division)) return WOMENS_YELLOW_LEADER_ROW;
+  if (jersey === "yellow") return YELLOW_LEADER_ROW;
+  if (jersey === "polka" && isWomens(division)) return WOMENS_POLKA_LEADER_ROW;
+  if (jersey === "polka") return POLKA_LEADER_ROW;
+  if (jersey === "red" && isWomens(division)) return WOMENS_RED_LEADER_ROW;
+  if (jersey === "red") return RED_LEADER_ROW;
   if (isWomens(division)) return "bg-rose-50 hover:bg-rose-100 soh-dark:bg-rose-400/10 soh-dark:hover:bg-rose-400/15";
-  if (leader) return "bg-amber-50 hover:bg-amber-100/80 soh-dark:bg-amber-300/10 soh-dark:hover:bg-amber-300/15";
   return "bg-slate-50 hover:bg-slate-100 soh-dark:bg-slate-900 soh-dark:hover:bg-slate-800";
 }
 
-function accentTone(division: string, leader: boolean): string {
-  if (leader) return "border-l-amber-500 soh-dark:border-l-amber-300";
+/** Same 4px slot as the gold and red bars. Dots come from .soh-polka-rail. */
+const POLKA_ACCENT = "border-l-transparent soh-polka-rail";
+
+function accentTone(division: string, jersey: LeaderJersey | null): string {
+  if (jersey === "yellow") return "border-l-amber-500 soh-dark:border-l-amber-300";
+  if (jersey === "polka") return POLKA_ACCENT;
+  if (jersey === "red") return "border-l-[#C8102E] soh-dark:border-l-[#FB7185]";
   return isWomens(division) ? "border-l-rose-400 soh-dark:border-l-rose-300" : "border-l-slate-300 soh-dark:border-l-slate-600";
+}
+
+/** Mobile and stage rows paint the wash and the rail on the same element. */
+function bandClass(division: string, jersey: LeaderJersey | null): string {
+  if (jersey === "polka" && isWomens(division)) return "border-l-transparent soh-womens-polka";
+  return `${rowTone(division, jersey)} ${accentTone(division, jersey)}`;
+}
+
+const YELLOW_BADGE =
+  "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-amber-100 px-1 text-xs font-semibold tabular-nums leading-none text-amber-950 ring-1 ring-inset ring-amber-500 soh-dark:bg-amber-300 soh-dark:text-amber-950 soh-dark:ring-amber-100";
+const POLKA_BADGE =
+  "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-white px-1 text-xs font-semibold tabular-nums leading-none text-[#9F1239] ring-1 ring-inset ring-[#DC2626] soh-dark:bg-white soh-dark:text-[#9F1239] soh-dark:ring-[#FB7185]";
+const RED_BADGE =
+  "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-[#C8102E] px-1 text-xs font-semibold tabular-nums leading-none text-white ring-1 ring-inset ring-[#7F1D1D] soh-dark:bg-[#FF3B3B] soh-dark:text-white soh-dark:ring-[#FECACA]";
+
+function rankBadgeClass(jersey: LeaderJersey): string {
+  if (jersey === "polka") return POLKA_BADGE;
+  if (jersey === "red") return RED_BADGE;
+  return YELLOW_BADGE;
 }
 
 function pillTone(division: string): string {
@@ -421,7 +467,7 @@ function bestStageRows(results: BoardResult[], stageKey: string, field: TimeFiel
 function SeriesList({
   standings,
   stages,
-  jerseys,
+  view,
   showBonus,
   emptySeason,
   filteredOut,
@@ -430,7 +476,7 @@ function SeriesList({
 }: {
   standings: Standing[];
   stages: StageRow[];
-  jerseys: boolean;
+  view: BoardView;
   showBonus: boolean;
   emptySeason: boolean;
   filteredOut: boolean;
@@ -440,15 +486,16 @@ function SeriesList({
   if (emptySeason) return <Empty>{emptyMessage}</Empty>;
   if (filteredOut) return <Empty>No riders match that filter.</Empty>;
   if (standings.length === 0) return <Empty>{noTimesMessage}</Empty>;
-  const leaderKeys = jerseys
-    ? divisionLeaderKeys(standings.map((standing) => ({ riderKey: standing.riderKey, division: standing.division })))
-    : new Set<string>();
+  const leaders = assignLeaderJerseys(
+    view,
+    standings.map((standing) => ({ riderKey: standing.riderKey, division: standing.division }))
+  );
   const leader = standings[0];
   let place = 0;
   const rows = standings.map((standing) => ({
     standing,
     place: standing.qualified ? ++place : null,
-    leader: leaderKeys.has(standing.riderKey),
+    jersey: leaders.get(standing.riderKey) ?? null,
     gap: gapBehindSeriesLeader(standing, leader),
   }));
   return (
@@ -468,13 +515,13 @@ function SeriesList({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <SeriesTableRow key={row.standing.riderKey} place={row.place} standing={row.standing} stages={stages} leader={row.leader} gap={row.gap} showBonus={showBonus} />
+              <SeriesTableRow key={row.standing.riderKey} place={row.place} standing={row.standing} stages={stages} jersey={row.jersey} gap={row.gap} showBonus={showBonus} />
             ))}
           </tbody>
         </table>
         <ol className="sm:hidden">
           {rows.map((row) => (
-            <SeriesMobileRow key={row.standing.riderKey} place={row.place} standing={row.standing} stages={stages} leader={row.leader} gap={row.gap} showBonus={showBonus} />
+            <SeriesMobileRow key={row.standing.riderKey} place={row.place} standing={row.standing} stages={stages} jersey={row.jersey} gap={row.gap} showBonus={showBonus} />
           ))}
         </ol>
       </div>
@@ -486,26 +533,26 @@ function SeriesTableRow({
   place,
   standing,
   stages,
-  leader,
+  jersey,
   gap,
   showBonus,
 }: {
   place: number | null;
   standing: Standing;
   stages: StageRow[];
-  leader: boolean;
+  jersey: LeaderJersey | null;
   gap: number | null;
   showBonus: boolean;
 }) {
   return (
-    <tr className={`border-t border-gray-200 soh-dark:border-slate-800 ${rowTone(standing.division, leader)}`}>
-      <td className={`border-l-4 px-3 py-1.5 ${accentTone(standing.division, leader)}`}>
-        <RankMark place={place} leader={leader} />
+    <tr className={`border-t border-gray-200 soh-dark:border-slate-800 ${rowTone(standing.division, jersey)}`}>
+      <td className={`border-l-4 px-3 py-1.5 ${accentTone(standing.division, jersey)}`}>
+        <RankMark place={place} jersey={jersey} />
       </td>
       <td className="px-2 py-1.5">
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <span className="truncate font-medium text-gray-900 soh-dark:text-slate-50">{formatPublicRiderName(standing.displayName)}</span>
-          {leader ? <YellowJersey division={standing.division} /> : null}
+          {jersey ? <LeaderJerseyIcon division={standing.division} jersey={jersey} /> : null}
           <QualifiedMark standing={standing} />
         </span>
       </td>
@@ -526,24 +573,24 @@ function SeriesMobileRow({
   place,
   standing,
   stages,
-  leader,
+  jersey,
   gap,
   showBonus,
 }: {
   place: number | null;
   standing: Standing;
   stages: StageRow[];
-  leader: boolean;
+  jersey: LeaderJersey | null;
   gap: number | null;
   showBonus: boolean;
 }) {
   return (
-    <li className={`border-t border-l-4 border-t-gray-200 px-3 py-1.5 first:border-t-0 soh-dark:border-t-slate-800 ${rowTone(standing.division, leader)} ${accentTone(standing.division, leader)}`}>
+    <li className={`border-t border-l-4 border-t-gray-200 px-3 py-1.5 first:border-t-0 soh-dark:border-t-slate-800 ${bandClass(standing.division, jersey)}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <RankMark place={place} leader={leader} />
+          <RankMark place={place} jersey={jersey} />
           <span className="truncate text-sm font-medium text-gray-900 soh-dark:text-slate-50">{formatPublicRiderName(standing.displayName)}</span>
-          {leader ? <YellowJersey division={standing.division} /> : null}
+          {jersey ? <LeaderJerseyIcon division={standing.division} jersey={jersey} /> : null}
           <QualifiedMark standing={standing} />
         </div>
         <TimeStack seconds={standing.totalSeconds} gap={gap} bonus={showBonus && standing.allFour} />
@@ -561,7 +608,7 @@ function SeriesMobileRow({
 function StageList({
   rows,
   field,
-  jerseys,
+  view,
   emptySeason,
   filteredOut,
   emptyMessage,
@@ -569,7 +616,7 @@ function StageList({
 }: {
   rows: BoardResult[];
   field: TimeField;
-  jerseys: boolean;
+  view: BoardView;
   emptySeason: boolean;
   filteredOut: boolean;
   emptyMessage: string;
@@ -578,19 +625,20 @@ function StageList({
   if (emptySeason) return <Empty>{emptyMessage}</Empty>;
   if (filteredOut) return <Empty>No riders match that filter.</Empty>;
   if (rows.length === 0) return <Empty>{noTimesMessage}</Empty>;
-  const leaderKeys = jerseys
-    ? divisionLeaderKeys(rows.map((row) => ({ riderKey: row.riderKey, division: row.division })))
-    : new Set<string>();
+  const leaders = assignLeaderJerseys(
+    view,
+    rows.map((row) => ({ riderKey: row.riderKey, division: row.division }))
+  );
   const leaderSeconds = rows[0][field] ?? 0;
   return (
     <ol className="overflow-hidden rounded-2xl border border-gray-200 soh-dark:border-slate-800">
       {rows.map((row, index) => {
-        const leader = leaderKeys.has(row.riderKey);
+        const jersey = leaders.get(row.riderKey) ?? null;
         const publicName = formatPublicRiderName(row.displayName);
         const seconds = row[field] ?? 0;
         return (
-          <li key={row.riderKey} className={`flex items-center gap-2 border-t border-l-4 border-t-gray-200 px-3 py-1.5 first:border-t-0 soh-dark:border-t-slate-800 ${rowTone(row.division, leader)} ${accentTone(row.division, leader)}`}>
-            <RankMark place={index + 1} leader={leader} />
+          <li key={row.riderKey} className={`flex items-center gap-2 border-t border-l-4 border-t-gray-200 px-3 py-1.5 first:border-t-0 soh-dark:border-t-slate-800 ${bandClass(row.division, jersey)}`}>
+            <RankMark place={index + 1} jersey={jersey} />
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
               {row.stravaActivityId ? (
                 <a href={`https://www.strava.com/activities/${row.stravaActivityId}`} className="truncate text-sm font-medium text-gray-900 hover:underline soh-dark:text-slate-50" target="_blank" rel="noreferrer">
@@ -599,7 +647,7 @@ function StageList({
               ) : (
                 <span className="truncate text-sm font-medium text-gray-900 soh-dark:text-slate-50">{publicName}</span>
               )}
-              {leader ? <YellowJersey division={row.division} /> : null}
+              {jersey ? <LeaderJerseyIcon division={row.division} jersey={jersey} /> : null}
               <DivisionPill division={row.division} />
               {row.source === "manual" ? <span className="shrink-0 text-[10px] uppercase tracking-wide text-gray-500 soh-dark:text-slate-400">manual</span> : null}
               <span className="hidden truncate text-xs text-gray-500 soh-dark:text-slate-400 sm:inline">{row.riddenAt ? formatDenverDate(row.riddenAt) : ""}</span>
@@ -612,17 +660,22 @@ function StageList({
   );
 }
 
-function RankMark({ place, leader }: { place: number | null; leader: boolean }) {
-  const label = seriesRankNumeral(place, leader);
-  if (!leader) {
+function RankMark({ place, jersey }: { place: number | null; jersey: LeaderJersey | null }) {
+  const label = seriesRankNumeral(place, jersey != null);
+  if (!jersey) {
     return <span className="w-5 shrink-0 text-center text-xs tabular-nums text-gray-400 soh-dark:text-slate-500 sm:w-auto sm:text-sm">{label}</span>;
   }
-  return (
-    <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-amber-100 px-1 text-xs font-semibold tabular-nums leading-none text-amber-950 ring-1 ring-inset ring-amber-500 soh-dark:bg-amber-300 soh-dark:text-amber-950 soh-dark:ring-amber-100">
-      {label}
-    </span>
-  );
+  return <span className={rankBadgeClass(jersey)}>{label}</span>;
 }
+
+function LeaderJerseyIcon({ division, jersey }: { division: string; jersey: LeaderJersey }) {
+  if (jersey === "polka") return <PolkaDotJersey division={division} />;
+  if (jersey === "red") return <RedJersey division={division} />;
+  return <YellowJersey division={division} />;
+}
+
+const JERSEY_PATH = "M8.2 3.4C9.2 5.4 10.5 6.2 12 6.2s2.8-.8 3.8-2.8l2.8 1.2 1.8 3.6-3.8-.6-.4 12.6H7.8l-.4-12.6-3.8.6 1.8-3.6 2.8-1.2z";
+const JERSEY_COLLAR = "M9.2 4.1C10 5.5 11 6.1 12 6.1s2-.6 2.8-2";
 
 function YellowJersey({ division }: { division: string }) {
   const label = divisionLeaderLabel(division);
@@ -635,9 +688,72 @@ function YellowJersey({ division }: { division: string }) {
         strokeWidth="1.6"
         strokeLinejoin="round"
         strokeLinecap="round"
-        d="M8.2 3.4C9.2 5.4 10.5 6.2 12 6.2s2.8-.8 3.8-2.8l2.8 1.2 1.8 3.6-3.8-.6-.4 12.6H7.8l-.4-12.6-3.8.6 1.8-3.6 2.8-1.2z"
+        d={JERSEY_PATH}
       />
-      <path d="M9.2 4.1C10 5.5 11 6.1 12 6.1s2-.6 2.8-2" fill="none" stroke="#78350F" strokeWidth="1.15" strokeLinecap="round" />
+      <path d={JERSEY_COLLAR} fill="none" stroke="#78350F" strokeWidth="1.15" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const POLKA_DOTS: [number, number][] = [
+  [10.1, 9.7],
+  [13.5, 10.5],
+  [9.7, 13.2],
+  [13.2, 13.9],
+  [11.4, 16.7],
+];
+
+function PolkaDotJersey({ division }: { division: string }) {
+  const label = `${divisionLabel(division)} polka dot jersey`;
+  const clipId = `polka-${useId().replace(/:/g, "")}`;
+  return (
+    <svg
+      viewBox="2.8 2.4 18.2 18.6"
+      width="17"
+      height="17"
+      role="img"
+      aria-label={label}
+      className="shrink-0 overflow-visible drop-shadow-[0_0_0.6px_rgba(15,23,42,0.9)] soh-dark:drop-shadow-[0_0_1px_rgba(248,250,252,0.95)]"
+    >
+      <title>{label}</title>
+      <defs>
+        <clipPath id={clipId}>
+          <path d={JERSEY_PATH} />
+        </clipPath>
+      </defs>
+      <path d={JERSEY_PATH} fill="#FFFFFF" />
+      <g clipPath={`url(#${clipId})`} fill="#DC2626">
+        {POLKA_DOTS.map(([cx, cy]) => (
+          <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.55" />
+        ))}
+      </g>
+      <path d={JERSEY_PATH} fill="none" stroke="#1F2937" strokeWidth="1.55" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={JERSEY_COLLAR} fill="none" stroke="#1F2937" strokeWidth="1.15" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function RedJersey({ division }: { division: string }) {
+  const label = `${divisionLabel(division)} red jersey`;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="15"
+      height="15"
+      role="img"
+      aria-label={label}
+      className="shrink-0 overflow-visible soh-dark:drop-shadow-[0_0_5px_rgba(255,59,59,0.55)]"
+    >
+      <title>{label}</title>
+      <path
+        d={JERSEY_PATH}
+        className="fill-[#C8102E] soh-dark:fill-[#FF3B3B]"
+        stroke="#292524"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <path d={JERSEY_COLLAR} fill="none" className="stroke-[#4C0519] soh-dark:stroke-[#1C1917]" strokeWidth="1.15" strokeLinecap="round" />
     </svg>
   );
 }

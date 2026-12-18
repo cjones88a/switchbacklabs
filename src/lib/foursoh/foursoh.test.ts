@@ -8,7 +8,7 @@ import { UPSERT_STRAVA_RESULT_SQL } from "./sql";
 import { renderFourSohSchemaSql } from "./schema";
 import { formatPublicRiderName } from "./format";
 import { formatGap, gapBehindSeriesLeader, gapBehindStageLeader } from "./gaps";
-import { divisionLeaderKeys, seriesRankNumeral } from "./leaders";
+import { assignLeaderJerseys, divisionLeaderKeys, jerseyForBoard, seriesRankNumeral } from "./leaders";
 import { scoreAwardSeries, scoreSeries, seriesStandings, resultWritePlan, ALL_FOUR_BONUS_SECONDS } from "./scoring";
 import { pickDefaultSeason } from "./seasons";
 import { CLIMB_SEGMENT_IDS, DESCENT_SEGMENT_IDS, STAGE_SEEDS } from "./stages";
@@ -245,6 +245,159 @@ describe("division leaders", () => {
   it("omits an unknown division and an empty board", () => {
     expect(divisionLeaderKeys([row("sam", "singlespeed"), row("mystery", "elite")])).toEqual(new Set(["sam"]));
     expect(divisionLeaderKeys([])).toEqual(new Set());
+  });
+});
+
+describe("climbing and descending jerseys", () => {
+  function award(riderKey: string, displayName: string, division: string, stageKey: string, seconds: number | null) {
+    return { riderKey, displayName, division, stageKey, seconds };
+  }
+
+  function ordered(rows: ReturnType<typeof award>[]) {
+    return seriesStandings(scoreAwardSeries(rows)).map((standing) => ({
+      riderKey: standing.riderKey,
+      division: standing.division,
+      stageCount: standing.stageCount,
+      qualified: standing.qualified,
+    }));
+  }
+
+  it("assigns a polka jersey to every climbing division leader, including 1-stage and 2-stage leaders", () => {
+    const rows = [
+      award("colt", "Colt Jones", "mens", "autumn", 300),
+      award("colt", "Colt Jones", "mens", "winter", 310),
+      award("colt", "Colt Jones", "mens", "spring", 320),
+      award("pat", "Pat Reed", "mens", "autumn", 100),
+      award("bea", "Bea Alvarez", "womens", "autumn", 200),
+      award("mary", "Mary Chen", "womens", "winter", 400),
+      award("jamie", "Jamie Ortiz", "junior", "autumn", 250),
+      award("jamie", "Jamie Ortiz", "junior", "winter", 260),
+      award("kit", "Kit Nguyen", "junior", "autumn", 180),
+      award("sam", "Sam Blake", "singlespeed", "autumn", 280),
+    ];
+    const standings = ordered(rows);
+    expect(standings.map((standing) => [standing.riderKey, standing.stageCount, standing.qualified])).toEqual([
+      ["colt", 3, true],
+      ["jamie", 2, false],
+      ["pat", 1, false],
+      ["kit", 1, false],
+      ["bea", 1, false],
+      ["sam", 1, false],
+      ["mary", 1, false],
+    ]);
+    const assigned = assignLeaderJerseys("climb", standings);
+    expect([...assigned.entries()]).toEqual([
+      ["colt", "polka"],
+      ["jamie", "polka"],
+      ["bea", "polka"],
+      ["sam", "polka"],
+    ]);
+    expect(assigned.has("pat")).toBe(false);
+    expect(assigned.has("kit")).toBe(false);
+    expect(assigned.has("mary")).toBe(false);
+    expect(seriesRankNumeral(null, true)).toBe("1");
+    expect(seriesRankNumeral(null, assigned.has("kit"))).toBe("–");
+  });
+
+  it("assigns a red jersey to every descending division leader when nobody has 3 stages", () => {
+    const rows = [
+      award("bea", "Bea Alvarez", "womens", "autumn", 90),
+      award("sam", "Sam Blake", "singlespeed", "autumn", 200),
+      award("sam", "Sam Blake", "singlespeed", "winter", 210),
+      award("pat", "Pat Reed", "singlespeed", "autumn", 400),
+      award("jamie", "Jamie Ortiz", "junior", "autumn", 150),
+      award("colt", "Colt Jones", "mens", "spring", 180),
+    ];
+    const standings = ordered(rows);
+    expect(standings.every((standing) => standing.qualified === false)).toBe(true);
+    expect(standings.map((standing) => [standing.riderKey, standing.stageCount])).toEqual([
+      ["sam", 2],
+      ["bea", 1],
+      ["jamie", 1],
+      ["colt", 1],
+      ["pat", 1],
+    ]);
+    expect([...assignLeaderJerseys("descent", standings).entries()]).toEqual([
+      ["sam", "red"],
+      ["bea", "red"],
+      ["jamie", "red"],
+      ["colt", "red"],
+    ]);
+  });
+
+  it("keeps a descending jersey on the 4-stage leader when a 1-stage rider is quicker on one stage", () => {
+    const rows = [
+      award("ada", "Ada Wells", "womens", "autumn", 100),
+      award("ada", "Ada Wells", "womens", "winter", 110),
+      award("ada", "Ada Wells", "womens", "spring", 120),
+      award("ada", "Ada Wells", "womens", "summer", 400),
+      award("eve", "Eve Park", "womens", "autumn", 40),
+      award("gus", "Gus Hale", "mens", "autumn", 50),
+      award("gus", "Gus Hale", "mens", "winter", 60),
+    ];
+    const standings = ordered(rows);
+    const scored = seriesStandings(scoreAwardSeries(rows));
+    expect(scored.find((standing) => standing.riderKey === "ada")).toMatchObject({
+      stageCount: 4,
+      qualified: true,
+      bonusSeconds: 0,
+      totalSeconds: 330,
+    });
+    expect([...assignLeaderJerseys("descent", standings).entries()]).toEqual([
+      ["ada", "red"],
+      ["gus", "red"],
+    ]);
+    expect(seriesRankNumeral(1, true)).toBe("1");
+    expect(seriesRankNumeral(null, true)).toBe("1");
+  });
+
+  it("assigns one jersey per division on a single stage, for both climbing and descending", () => {
+    const stageOrder = [
+      { riderKey: "traildog", division: "mens" },
+      { riderKey: "sam", division: "singlespeed" },
+      { riderKey: "colt", division: "mens" },
+      { riderKey: "bea", division: "womens" },
+      { riderKey: "jamie", division: "junior" },
+    ];
+    expect([...assignLeaderJerseys("climb", stageOrder).entries()]).toEqual([
+      ["traildog", "polka"],
+      ["sam", "polka"],
+      ["bea", "polka"],
+      ["jamie", "polka"],
+    ]);
+    expect([...assignLeaderJerseys("descent", stageOrder).entries()]).toEqual([
+      ["traildog", "red"],
+      ["sam", "red"],
+      ["bea", "red"],
+      ["jamie", "red"],
+    ]);
+  });
+
+  it("assigns one jersey when the board is filtered to a single division", () => {
+    const rows = [
+      { riderKey: "bea", division: "womens" },
+      { riderKey: "mary", division: "womens" },
+    ];
+    expect([...assignLeaderJerseys("climb", rows).entries()]).toEqual([["bea", "polka"]]);
+    expect([...assignLeaderJerseys("descent", rows).entries()]).toEqual([["bea", "red"]]);
+  });
+
+  it("keeps the overall board on the yellow jersey", () => {
+    const rows = [
+      { riderKey: "colt", division: "mens" },
+      { riderKey: "bea", division: "womens" },
+      { riderKey: "jamie", division: "junior" },
+      { riderKey: "sam", division: "singlespeed" },
+    ];
+    expect(jerseyForBoard("overall")).toBe("yellow");
+    expect(jerseyForBoard("climb")).toBe("polka");
+    expect(jerseyForBoard("descent")).toBe("red");
+    expect([...assignLeaderJerseys("overall", rows).entries()]).toEqual([
+      ["colt", "yellow"],
+      ["bea", "yellow"],
+      ["jamie", "yellow"],
+      ["sam", "yellow"],
+    ]);
   });
 });
 
